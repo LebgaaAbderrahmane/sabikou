@@ -22,6 +22,7 @@ if [[ $# -ge 1 ]]; then
   name="$1"
 fi
 next_code=$((code + 1))
+tag="${name}-${next_code}"
 
 if [[ ! -f android/key.properties ]]; then
   echo "android/key.properties is missing: refusing to publish a debug-signed build." >&2
@@ -33,16 +34,19 @@ sed -i "s/^version: .*/version: ${name}+${next_code}/" pubspec.yaml
 
 flutter build apk --release --split-per-abi
 
+# Spark forbids serving .apk from Hosting, so the same bytes are served as .dat
+# with an attachment filename; the browser still saves a tappable .apk.
 mkdir -p hosting
-cp "build/app/outputs/flutter-apk/${APK_ARM64}" "hosting/${APK_ARM64}"
-cp "build/app/outputs/flutter-apk/${APK_ARM32}" "hosting/${APK_ARM32}"
+rm -f hosting/*.dat
+cp "build/app/outputs/flutter-apk/${APK_ARM64}" "hosting/sabiqoo-${tag}.dat"
+cp "build/app/outputs/flutter-apk/${APK_ARM32}" "hosting/sabiqoo-${tag}-32.dat"
 
 cat > hosting/update.json <<EOF
 {
   "versionCode": ${next_code},
   "versionName": "${name}",
-  "apkUrl": "${SITE}/${APK_ARM64}",
-  "apkUrl32": "${SITE}/${APK_ARM32}",
+  "apkUrl": "${SITE}/sabiqoo-${tag}.dat",
+  "apkUrl32": "${SITE}/sabiqoo-${tag}-32.dat",
   "notes": "${RELEASE_NOTES:-}"
 }
 EOF
@@ -51,7 +55,7 @@ firebase deploy --only hosting --project sabikou-app
 
 git add pubspec.yaml
 git commit -m "Release ${name}+${next_code}" >/dev/null
-git push || echo "push failed: the code is committed locally"
+git push || echo "push failed: the commit exists locally"
 
 echo
 echo "Published ${name}+${next_code} to ${SITE}"

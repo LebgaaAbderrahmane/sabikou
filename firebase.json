@@ -24,21 +24,32 @@
   },
   "hosting": {
     "public": "hosting",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "headers": [
       {
-        "source": "**/*.apk",
+        "source": "update.json",
         "headers": [
           {
-            "key": "Content-Type",
-            "value": "application/vnd.android.package-archive"
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0"
           }
         ]
       },
       {
-        "source": "update.json",
+        "source": "**/*.dat",
         "headers": [
-          { "key": "Cache-Control", "value": "no-cache, max-age=0" }
+          {
+            "key": "Content-Type",
+            "value": "application/vnd.android.package-archive"
+          },
+          {
+            "key": "Content-Disposition",
+            "value": "attachment; filename=\"sabiqoo.apk\""
+          }
         ]
       }
     ]

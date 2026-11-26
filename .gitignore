@@ -56,4 +56,6 @@ dist/
 
 # Release artifacts are uploaded by tool/release.sh, not committed
 hosting/*.apk
+hosting/*.dat
 hosting/update.json
+.firebase/
