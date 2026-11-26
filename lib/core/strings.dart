@@ -1,0 +1,170 @@
+/// All user-facing Arabic copy lives here.
+///
+/// Arabic is the only language in the MVP, so there is no translation layer to
+/// maintain — but keeping every string in one file still makes copy review and
+/// tone checks possible without reading widget code.
+class S {
+  S._();
+
+  static const appName = 'سابقوا';
+  static const tagline = 'خيرٌ نعمله معاً';
+  static const welcomeSub = 'سجّل عاداتك اليومية، وتابع تقدّمك مع أصدقائك.';
+
+  // Onboarding / identity
+  static const yourName = 'اسمك';
+  static const nameHint = 'اكتب اسمك';
+  static const createGroup = 'أنشئ مجموعتي';
+  static const joinGroup = 'انضم لمجموعة';
+  static const continueBtn = 'متابعة';
+  static const nameTooShort = 'الاسم قصير جداً';
+  static const nameTooLong = 'الاسم طويل جداً (30 حرفاً كحد أقصى)';
+
+  // Tabs
+  static const today = 'اليوم';
+  static const groups = 'المجموعات';
+  static const profile = 'حسابي';
+
+  // Today
+  static const pointsToday = 'نقاط اليوم';
+  static const weekProgress = 'تقدّم الأسبوع';
+  static const ofMax = 'من';
+  static const allDone = 'أتممت عادات اليوم';
+  static const nothingToday = 'لا عادات لهذا اليوم';
+  static const backfillTitle = 'أمس';
+  static const offlineNote = 'يمكنك التسجيل بدون إنترنت، وسيُحفظ عند الاتصال.';
+
+  // Empty states
+  static const noGroupsTitle = 'لم تنضم لمجموعة بعد';
+  static const noGroupsSub =
+      'أنشئ مجموعة وشارك رمزها مع أصدقائك، أو انضم برمز وصلك.';
+  static const noCheckins = 'بداية أسبوع جديد. أول تسجيلة تنطلق منها.';
+  static const noHabits = 'لم تُختر عادات بعد.';
+
+  // Create group
+  static const newGroup = 'مجموعة جديدة';
+  static const groupName = 'اسم المجموعة';
+  static const groupNameHint = 'مثال: أصحاب الخير';
+  static const weekStart = 'بداية الأسبوع';
+  static const habitsTitle = 'العادات';
+  static const habitsSub = 'اختر ما تتابعونه في هذه المجموعة.';
+  static const addCustomHabit = 'أضف عادة خاصة';
+  static const customHabitHint = 'مثال: الاتصال بالجدة';
+  static const create = 'إنشاء';
+  static const groupCreated = 'تم إنشاء المجموعة';
+
+  // Join
+  static const joinByCode = 'الانضمام برمز';
+  static const codeLabel = 'رمز المجموعة';
+  static const codeHint = '6 أحرف';
+  static const join = 'انضمام';
+  static const invalidCode = 'الرمز غير صحيح. تأكد منه وحاول مرة أخرى.';
+  static const alreadyMember = 'أنت عضو في هذه المجموعة بالفعل.';
+  static const groupFull = 'هذه المجموعة مكتملة.';
+  static const groupLimit = 'وصلت للحد الأقصى من المجموعات (10).';
+  static const leaveGroupFirst = 'غادر مجموعة أخرى أولاً.';
+
+  // Group screen
+  static const leaderboard = 'ترتيب الأسبوع';
+  static const weekTotal = 'مجموع المجموعة';
+  static const members = 'الأعضاء';
+  static const settings = 'الإعدادات';
+  static const you = 'أنت';
+  static const weekOf = 'أسبوع';
+  static const thisWeek = 'هذا الأسبوع';
+  static const lastWeek = 'الأسبوع الماضي';
+  static const habitBreakdown = 'عادات الأسبوع';
+  static const noHabitCounts = 'لا تسجيلات هذا الأسبوع.';
+
+  // Settings
+  static const groupSettings = 'إعدادات المجموعة';
+  static const showRankings = 'إظهار الترتيب';
+  static const showRankingsSub = 'عند الإخفاء تظهر الأسماء والنقاط بدون ترتيب.';
+  static const memberList = 'الأعضاء';
+  static const shareCode = 'شارك الرمز';
+  static const copyCode = 'نسخ الرمز';
+  static const codeCopied = 'تم نسخ الرمز';
+  static const regenerateCode = 'رمز جديد';
+  static const regenerateWarn = 'سيتوقف الرمز القديم عن العمل.';
+  static const leaveGroup = 'مغادرة المجموعة';
+  static const leaveConfirm =
+      'هل تريد مغادرة المجموعة؟ ستبقى تسجيلاتك محفوظة لك.';
+  static const removeMember = 'إزالة';
+  static const removeMemberConfirm = 'إزالة هذا العضو من المجموعة؟';
+  static const admin = 'مشرف';
+  static const promoteNote = 'إذا غادر المشرف، يصبح أقدم عضو مشرفاً.';
+  static const weekStartNote = 'تغيير بداية الأسبوع يبدأ من الأسبوع القادم.';
+
+  // Habits editing
+  static const habitName = 'اسم العادة';
+  static const frequency = 'التكرار';
+  static const daily = 'يومي';
+  static const weekly = 'أسبوعي';
+  static const onDays = 'أيام محددة';
+  static const timeOfDay = 'وقت اليوم';
+  static const edit = 'تعديل';
+  static const remove = 'إزالة';
+  static const add = 'إضافة';
+  static const save = 'حفظ';
+  static const cancel = 'إلغاء';
+  static const delete = 'حذف';
+  static const habitLimit = 'الحد الأقصى 20 عادة للمجموعة.';
+  static const customLimit = 'الحد الأقصى 8 عادات خاصة.';
+  static const removeHabitConfirm = 'إزالة العادة من المجموعة؟ تبقى التسجيلات السابقة.';
+
+  // Profile
+  static const name = 'الاسم';
+  static const avatar = 'اللون';
+  static const reminders = 'التذكير اليومي';
+  static const reminderOn = 'مفعّل';
+  static const reminderOff = 'مغلق';
+  static const reminderTime = 'وقت التذكير';
+  static const reminderBody = 'لا تنسَ تسجيل عادات اليوم';
+  static const reminderNote = 'تذكير محلي على هذا الجهاز فقط.';
+  static const googleLink = 'احفظ حسابك';
+  static const googleLinkSub =
+      'اربط حسابك بجوجل حتى لا تفقد بياناتك إذا غيّرت هاتفك أو حذفت التطبيق.';
+  static const googleLinkBtn = 'الربط بجوجل';
+  static const googleLinked = 'حسابك مرتبط بجوجل';
+  static const googleFailed = 'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
+  static const anonymousNote =
+      'حسابك محفوظ على هذا الجهاز. لا تحذف التطبيق قبل ربط الحساب.';
+  static const deleteAccount = 'حذف حسابي';
+  static const deleteAccountSub = 'سيُحذف اسمك وتسجيلاتك نهائياً.';
+  static const deleteConfirm = 'هل أنت متأكد؟ لا يمكن التراجع عن هذا الإجراء.';
+  static const deleteNote =
+      'ستُحذف تسجيلاتك، وستتغيّر نقاط المجموعات في الأسابيع الماضية.';
+
+  // Generic
+  static const ok = 'حسناً';
+  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
+  static const retry = 'إعادة المحاولة';
+  static const loading = 'جارٍ التحميل…';
+  static const done = 'تم';
+  static const back = 'رجوع';
+
+  static const slotLabels = <String, String>{
+    'night': 'ليل',
+    'preDawn': 'قبل الفجر',
+    'dawn': 'الفجر',
+    'morning': 'صباح',
+    'daytime': 'النهار',
+    'evening': 'مساء',
+    'anytime': 'أي وقت',
+  };
+
+  static const slotOrder = <String>[
+    'preDawn',
+    'dawn',
+    'morning',
+    'daytime',
+    'evening',
+    'night',
+    'anytime',
+  ];
+
+  static const frequencyLabels = <String, String>{
+    'daily': daily,
+    'weekdays': onDays,
+    'weekly': weekly,
+  };
+}
