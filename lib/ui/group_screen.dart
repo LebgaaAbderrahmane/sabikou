@@ -65,11 +65,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
     final effective = <String, WeekScore>{};
     for (final member in members) {
       final stored = storedScores[member.uid];
-      final fallbackMax = weekMaxFor(
-        group.habits.values,
-        weekStart,
-        member.joinedDay,
-      );
+      final fallbackMax = weekMaxFor(group.habits.values, weekStart);
       effective[member.uid] = stored == null
           ? WeekScore(total: 0, max: fallbackMax, perHabit: const {})
           : WeekScore(
@@ -447,11 +443,7 @@ class _MemberRow extends StatelessWidget {
                   for (final habit in group.liveHabits)
                     Builder(
                       builder: (context) {
-                        final max = habitMaxForWeek(
-                          habit,
-                          weekStart,
-                          member.joinedDay,
-                        );
+                        final max = habitMaxForWeek(habit, weekStart);
                         if (max == 0) return const SizedBox.shrink();
                         final count = perHabitCount(score, habit.key);
                         return Padding(

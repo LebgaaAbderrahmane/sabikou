@@ -183,7 +183,7 @@ Max(u, g, w)   = |{ (k, d) : active_g(k, d),        d ∈ w, d ≥ joined(u,g) }
 7. Sort by points desc; ties share a rank, ordered alphabetically.
 8. Hidden rankings: alphabetical, points and bars, no rank numbers.
 9. Zero or low scores use the same neutral style. No red, no warnings, no "متأخر".
-10. Late joiner: both score and maximum start at their join date.
+10. Late joiner: the score starts at their join date, but the maximum is always the whole week. A daily habit is out of 7 and a Mondays-and-Thursdays habit out of 2, for everyone — so the denominator means the same thing on every screen. Ranking uses points, so a partial first week cannot distort it.
 11. Habit removed mid-week: takes effect **from the next day**, so today's earned points survive.
 12. Week start day changed: takes effect at the **next** start day.
 13. Backfill: yesterday only, and only if yesterday is in the **same** week as today. No rewrite of finished weeks.

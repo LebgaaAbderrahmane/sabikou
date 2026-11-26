@@ -144,7 +144,7 @@ void main() {
   });
 
   group('late joiners', () {
-    test('max and score both start at the join date', () {
+    test('only the score starts at the join date, the maximum is the week', () {
       // Joins on Friday, the last day of a Saturday-start week.
       final joined = dayAt(6);
       final checkins = checkinsFrom({
@@ -157,7 +157,7 @@ void main() {
         weekStart: saturday,
         joinedDay: joined,
       );
-      expect(score.max, 1);
+      expect(score.max, 7, reason: 'a daily habit is out of 7 for everyone');
       expect(score.total, 1);
     });
 
@@ -172,8 +172,8 @@ void main() {
         weekStart: saturday,
         joinedDay: joined,
       );
-      expect(score.max, 2);
-      expect(score.total, 2);
+      expect(score.max, 7);
+      expect(score.total, 2, reason: 'only the two days since joining count');
       expect(score.total, lessThanOrEqualTo(score.max));
     });
 
@@ -184,7 +184,7 @@ void main() {
         weekStart: saturday,
         joinedDay: dayAt(5),
       );
-      expect(score.max, 4 * 2 + 1);
+      expect(score.max, 4 * 7 + 1);
     });
   });
 

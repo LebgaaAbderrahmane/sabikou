@@ -48,16 +48,20 @@ class WeekScore {
 ///
 /// Kept free of Firebase, widgets and `DateTime.now()` so it can be tested
 /// against the PRD's worked example and its edge cases.
+///
+/// The maximum always covers the full week: a daily habit is out of 7, a
+/// Mondays-and-Thursdays habit is out of 2. Only the *score* starts at the
+/// join date, so someone who joins on Thursday cannot backfill the week, but
+/// the denominator still says what the week was worth.
 WeekScore computeWeekScore({
   required Iterable<HabitConfig> habits,
   required Map<int, Set<String>> checkinsByDay,
   required int weekStart,
   int? joinedDay,
 }) {
-  final first =
-      (joinedDay != null && joinedDay > weekStart) ? joinedDay : weekStart;
   final last = weekStart + 6;
-  if (first > last) return WeekScore.empty;
+  final scoreFrom =
+      (joinedDay != null && joinedDay > weekStart) ? joinedDay : weekStart;
 
   var total = 0;
   var max = 0;
@@ -68,7 +72,7 @@ WeekScore computeWeekScore({
       // A weekly habit is worth one point for the whole week, and only counts
       // if it was available for at least one day inside the window.
       var eligible = false;
-      for (var day = first; day <= last; day++) {
+      for (var day = weekStart; day <= last; day++) {
         if (habit.activeOn(day)) {
           eligible = true;
           break;
@@ -76,7 +80,7 @@ WeekScore computeWeekScore({
       }
       if (!eligible) continue;
       max += 1;
-      for (var day = first; day <= last; day++) {
+      for (var day = scoreFrom; day <= last; day++) {
         if (checkinsByDay[day]?.contains(habit.key) ?? false) {
           total += 1;
           perHabit[habit.key] = 1;
@@ -87,9 +91,10 @@ WeekScore computeWeekScore({
     }
 
     var completed = 0;
-    for (var day = first; day <= last; day++) {
+    for (var day = weekStart; day <= last; day++) {
       if (!habit.activeOn(day)) continue;
       max += 1;
+      if (day < scoreFrom) continue;
       if (checkinsByDay[day]?.contains(habit.key) ?? false) completed++;
     }
     if (completed > 0) perHabit[habit.key] = completed;

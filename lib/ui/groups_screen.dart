@@ -145,7 +145,7 @@ class _GroupCard extends StatelessWidget {
     );
     final max = score.max > 0
         ? score.max
-        : weekMaxFor(group.habits.values, weekStart, joinedDay);
+        : weekMaxFor(group.habits.values, weekStart);
     final ratio = max == 0 ? 0.0 : score.total / max;
 
     return Semantics(

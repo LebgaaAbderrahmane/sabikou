@@ -446,31 +446,28 @@ void showSnack(BuildContext context, String message) {
 
 String weekLabel(int weekStart) => Dates.range(weekStart);
 
-/// Maximum points one habit can contribute to a week, used by the member
-/// breakdown. Kept next to the other scoring maths so the two cannot drift.
-int habitMaxForWeek(HabitConfig habit, int weekStart, int? joinedDay) {
-  final first = (joinedDay != null && joinedDay > weekStart)
-      ? joinedDay
-      : weekStart;
+/// The whole week's worth of one habit — 7 for a daily habit, 2 for a
+/// Mondays-and-Thursdays one. Not reduced by a join date: the denominator says
+/// what the week was worth, the score says what the person did.
+int habitMaxForWeek(HabitConfig habit, int weekStart) {
   final last = weekStart + 6;
-  if (first > last) return 0;
   if (habit.frequency == HabitFrequency.weekly) {
-    for (var d = first; d <= last; d++) {
+    for (var d = weekStart; d <= last; d++) {
       if (habit.activeOn(d)) return 1;
     }
     return 0;
   }
   var max = 0;
-  for (var d = first; d <= last; d++) {
+  for (var d = weekStart; d <= last; d++) {
     if (habit.activeOn(d)) max++;
   }
   return max;
 }
 
-int weekMaxFor(Iterable<HabitConfig> habits, int weekStart, int? joinedDay) {
+int weekMaxFor(Iterable<HabitConfig> habits, int weekStart) {
   var max = 0;
   for (final habit in habits) {
-    max += habitMaxForWeek(habit, weekStart, joinedDay);
+    max += habitMaxForWeek(habit, weekStart);
   }
   return max;
 }
