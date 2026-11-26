@@ -106,3 +106,15 @@ dart run flutter_native_splash:create
 ```
 
 See [assets/branding/README.md](assets/branding/README.md).
+
+## Updates
+
+Friends install the APK once. New builds install over it and keep their data:
+
+```bash
+./tool/release.sh          # bump build number, build, publish a GitHub release
+```
+
+The app checks the latest release on launch and offers the update. The signing
+key and the versionCode discipline that make in-place updates possible are in
+[SETUP.md](SETUP.md) §9.

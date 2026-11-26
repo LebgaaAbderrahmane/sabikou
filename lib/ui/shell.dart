@@ -4,6 +4,7 @@ import '../core/strings.dart';
 import 'groups_screen.dart';
 import 'profile_screen.dart';
 import 'today_screen.dart';
+import 'update_prompt.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -14,6 +15,15 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame, so the dialog never fights the splash.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybePromptForUpdate(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

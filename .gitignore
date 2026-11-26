@@ -46,3 +46,8 @@ app.*.map.json
 
 # Firebase CLI
 firepit-log.txt
+
+# Release signing (never commit)
+android/key.properties
+*.jks
+*.keystore

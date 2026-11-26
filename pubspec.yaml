@@ -21,6 +21,9 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   share_plus: ^13.3.1
+  package_info_plus: ^10.2.2
+  url_launcher: ^6.3.3
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +36,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/mark_ui.png
+    - assets/branding/mark_ui_dark.png
   fonts:
     - family: IBMPlexSansArabic
       fonts:
@@ -44,3 +48,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran-Regular.ttf

@@ -150,7 +150,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 36, 24, 32),
           children: [
-            const BrandMark(size: 72),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: const BrandMark(size: 72),
+            ),
             const SizedBox(height: 20),
             Text(S.appName, style: Theme.of(context).textTheme.displaySmall),
             const SizedBox(height: 4),

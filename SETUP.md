@@ -124,3 +124,58 @@ Check on a connected phone:
 adb shell dumpsys alarm | grep sabikou     # is an alarm armed?
 adb shell dumpsys notification | grep sabikou
 ```
+
+## 9. Shipping an update
+
+Friends install an APK; updates must land **on top of it**, because uninstalling
+also deletes their anonymous account and history.
+
+Two things make that possible, and both are already set up:
+
+- **A stable signing key.** `~/keys/sabikou-release.jks`, with its password in
+  `android/key.properties` (gitignored). **Back both up somewhere you will still
+  have in a year.** If the key is lost, no future build can update an installed
+  app — every member would have to uninstall and lose their history.
+- **A rising versionCode.** `pubspec.yaml`'s `version: 0.1.0+1` — the number
+  after `+` is the versionCode Android compares.
+
+Publish a release:
+
+```bash
+./tool/release.sh          # bumps the build number
+./tool/release.sh 0.3.0    # sets a new version and bumps the build number
+```
+
+It builds the split APKs, creates a GitHub release with them and an
+`update.json`, then commits the version bump. The script refuses to run with a
+dirty tree or without a signing key.
+
+On next launch every installed copy reads:
+
+```
+https://github.com/LegbaaAbderrahmane/sabikou/releases/latest/download/update.json
+```
+
+If its `versionCode` is higher than the installed one, the app offers the update
+and opens the download link. The check is silent when offline, when the repo is
+private, or when there is no release yet.
+
+**One-time note:** the first release-signed build was installed over a
+debug-signed one, which Android refuses, so the app was uninstalled once and the
+test groups were lost. From here on, updates are in place and keep the data.
+
+## 10. If we add a server
+
+Nothing in the client blocks it; the pieces that would benefit, in order of
+value:
+
+1. **Push notifications** — the only way to reach someone who does not open the
+   app (week results, "your group is waiting").
+2. **Server-derived scores** — today the client writes its own weekly totals and
+   the rules only bound them. A function would make scores verifiable.
+3. **Account recovery without Google** — a device-link code needs a trusted
+   verifier.
+
+Neither Cloud Functions on Spark nor a paid plan is required for the first two
+if the pilot justifies it later; the schema was designed so scores can move to
+the server without a migration.

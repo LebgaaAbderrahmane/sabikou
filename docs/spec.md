@@ -49,7 +49,10 @@ Friends and family tick off daily Islamic habits and see a weekly ranking per gr
 
 **Non-goals (MVP)**
 
-- Religious rulings, Quran text, hadith content, fatwas.
+- Religious rulings, hadith content, fatwas. *(Owner exception: the splash shows
+  Qur'an 83:26 as the product's epigraph. It is decorative, not explanatory: no
+  tafsir, no reward claims, and the script must be checked against a mushaf
+  before release.)*
 - Public profiles, public leaderboards, strangers.
 - Email/phone/password signup, payments, ads.
 - Server-side logic, push notifications, chat, streaks, weighted points.

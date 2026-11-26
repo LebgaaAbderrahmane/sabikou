@@ -10,6 +10,11 @@ class S {
   static const tagline = 'خيرٌ نعمله معاً';
   static const welcomeSub = 'سجّل عاداتك اليومية، وتابع تقدّمك مع أصدقائك.';
 
+  // Splash. The verse is القرآن 83:26; verify the script against a mushaf
+  // before any release.
+  static const verse = 'وَفِي ذَٰلِكَ فَلْيَتَنَافَسِ الْمُتَنَافِسُونَ';
+  static const verseRef = 'سورة المطففين · 26';
+
   // Onboarding / identity
   static const yourName = 'اسمك';
   static const nameHint = 'اكتب اسمك';
@@ -159,7 +164,12 @@ class S {
 
   // Generic
   static const ok = 'حسناً';
-  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
+  static const updateTitle = 'تحديث متاح';
+  static const updateHowTo =
+      'سيُفتح المتصفح لتحميل الملف. ثبّته فوق النسخة الحالية — بياناتك ومجموعاتك تبقى كما هي.';
+  static const updateNow = 'تحميل التحديث';
+  static const updateLater = 'لاحقاً';
+  static const updateFailed = 'تعذّر فتح رابط التحميل.';  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
   static const retry = 'إعادة المحاولة';
   static const loading = 'جارٍ التحميل…';
   static const done = 'تم';

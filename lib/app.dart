@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,7 @@ import 'core/strings.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'ui/shell.dart';
-import 'ui/widgets.dart';
+import 'ui/splash_view.dart';
 import 'ui/welcome_screen.dart';
 
 class SabikouApp extends ConsumerWidget {
@@ -34,66 +36,71 @@ class SabikouApp extends ConsumerWidget {
   }
 }
 
-class _RootGate extends ConsumerWidget {
+class _RootGate extends ConsumerStatefulWidget {
   const _RootGate();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final boot = ref.watch(bootstrapProvider);
-
-    return boot.when(
-      loading: () => const _Splash(),
-      error: (error, stack) => _StartupError(error: error),
-      data: (_) {
-        final profile = ref.watch(profileProvider);
-        return profile.when(
-          loading: () => const _Splash(),
-          error: (error, stack) => _StartupError(error: error),
-          data: (value) {
-            if (value == null) return const _Splash();
-            if (!value.hasName) return const WelcomeScreen();
-            return const AppShell();
-          },
-        );
-      },
-    );
-  }
+  ConsumerState<_RootGate> createState() => _RootGateState();
 }
 
-class _Splash extends StatelessWidget {
-  const _Splash();
+class _RootGateState extends ConsumerState<_RootGate> {
+  /// The splash is a launch beat, not a loading spinner: hold it long enough for
+  /// the mark and the verse to settle, even when the profile loads instantly.
+  static const _minimumSplash = Duration(milliseconds: 2100);
+
+  bool _splashDone = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_minimumSplash, () {
+      if (mounted) setState(() => _splashDone = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Widget _content() {
+    if (!_splashDone) return const SplashView(key: ValueKey('splash'));
+
+    final boot = ref.watch(bootstrapProvider);
+    if (boot.isLoading) return const SplashView(key: ValueKey('splash'));
+    if (boot.hasError) {
+      return _StartupError(key: const ValueKey('error'), error: boot.error!);
+    }
+
+    final profile = ref.watch(profileProvider);
+    if (profile.isLoading) return const SplashView(key: ValueKey('splash'));
+    if (profile.hasError) {
+      return _StartupError(key: const ValueKey('error'), error: profile.error!);
+    }
+
+    final value = profile.asData?.value;
+    if (value == null) return const SplashView(key: ValueKey('splash'));
+    if (!value.hasName) {
+      return const WelcomeScreen(key: ValueKey('welcome'));
+    }
+    return const AppShell(key: ValueKey('shell'));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const BrandMark(size: 84),
-            const SizedBox(height: 20),
-            Text(S.appName, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 6),
-            Text(S.tagline, style: Theme.of(context).textTheme.bodySmall),
-            const SizedBox(height: 28),
-            SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                color: scheme.primary,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: _content(),
     );
   }
 }
 
 class _StartupError extends ConsumerWidget {
-  const _StartupError({required this.error});
+  const _StartupError({super.key, required this.error});
 
   final Object error;
 
