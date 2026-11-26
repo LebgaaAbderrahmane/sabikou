@@ -1,0 +1,18 @@
+flutter_native_splash:
+  color: "#F7F5EF"
+  color_dark: "#0B1512"
+  image: assets/branding/splash.png
+  image_dark: assets/branding/splash_dark.png
+  android: true
+  ios: false
+  web: false
+
+  # Android 12+ draws the splash itself; the mark sits inside the system's
+  # circular mask, so it uses a lighter variant on the dark background.
+  android_12:
+    color: "#F7F5EF"
+    color_dark: "#0B1512"
+    image: assets/branding/splash.png
+    image_dark: assets/branding/splash_dark.png
+    icon_background_color: "#F7F5EF"
+    icon_background_color_dark: "#0B1512"

@@ -6,6 +6,7 @@ import 'core/strings.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'ui/shell.dart';
+import 'ui/widgets.dart';
 import 'ui/welcome_screen.dart';
 
 class SabikouApp extends ConsumerWidget {
@@ -70,20 +71,7 @@ class _Splash extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 76,
-              height: 76,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Icon(
-                Icons.check_circle_outline_rounded,
-                size: 34,
-                color: scheme.primary,
-              ),
-            ),
+            const BrandMark(size: 84),
             const SizedBox(height: 20),
             Text(S.appName, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 6),

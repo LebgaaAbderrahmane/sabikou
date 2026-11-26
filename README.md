@@ -94,3 +94,15 @@ derivation without changing the schema. See `docs/spec.md` §11.4.
 
 At 10 users the app uses roughly 10% of the Firestore free tier: ~6k reads and
 ~400 writes a day against 50k and 20k.
+
+## Branding
+
+Icon, adaptive/monochrome layers and the native splash are generated from
+`assets/branding/`:
+
+```bash
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+See [assets/branding/README.md](assets/branding/README.md).

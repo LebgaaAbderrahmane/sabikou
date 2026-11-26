@@ -8,6 +8,7 @@ import '../data/providers.dart';
 import '../data/repositories.dart';
 import 'create_group_screen.dart';
 import 'group_screen.dart';
+import 'widgets.dart';
 
 /// First run: name, then the thing most people actually need — a group code.
 ///
@@ -149,20 +150,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 36, 24, 32),
           children: [
-            Container(
-              width: 68,
-              height: 68,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Icon(
-                Icons.check_circle_outline_rounded,
-                size: 32,
-                color: scheme.primary,
-              ),
-            ),
+            const BrandMark(size: 72),
             const SizedBox(height: 20),
             Text(S.appName, style: Theme.of(context).textTheme.displaySmall),
             const SizedBox(height: 4),

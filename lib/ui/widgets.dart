@@ -6,6 +6,36 @@ import '../core/theme.dart';
 import '../domain/habit.dart';
 import '../domain/scoring.dart';
 
+/// The app mark on a light tile, as it appears in the launcher.
+///
+/// The tile keeps its off-white field in dark mode on purpose: the emerald
+/// glyph loses too much contrast on the dark background.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 72});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F5EF),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.05)),
+      ),
+      child: Image.asset(
+        'assets/branding/mark_ui.png',
+        width: size * 0.66,
+        height: size * 0.66,
+        filterQuality: FilterQuality.high,
+      ),
+    );
+  }
+}
+
 class AvatarCircle extends StatelessWidget {
   const AvatarCircle({
     super.key,
