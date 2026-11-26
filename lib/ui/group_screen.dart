@@ -398,32 +398,43 @@ class _MemberRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    '${score.total}',
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSansArabic',
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    ' / ${score.max}',
-                    style: Theme.of(context).textTheme.labelSmall,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${score.total}',
+                        style: TextStyle(
+                          fontFamily: 'IBMPlexSansArabic',
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          height: 1.1,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        '${S.ofMax} ${score.max}',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
                   ),
                 ],
               ),
               if (expanded) ...[
                 const Divider(height: 24),
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       S.habitBreakdown,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    Text(
+                      S.breakdownHint,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 if (score.perHabit.isEmpty)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -456,7 +467,7 @@ class _MemberRow extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '$count / $max',
+                                '$count ${S.ofMax} $max',
                                 style: Theme.of(context).textTheme.labelMedium
                                     ?.copyWith(
                                       color: count > 0

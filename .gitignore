@@ -51,3 +51,5 @@ firepit-log.txt
 android/key.properties
 *.jks
 *.keystore
+
+dist/

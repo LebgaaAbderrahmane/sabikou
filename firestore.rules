@@ -73,6 +73,9 @@ service cloud.firestore {
         )
         || (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          // The client cannot read the group before joining, so the member cap
+          // has to live here, on the write that actually adds someone.
+          && request.resource.data.memberIds.size() <= 30
           && addedOnlySelf(resource.data.memberIds, request.resource.data.memberIds)
           && removedOnlySelf(resource.data.memberIds, request.resource.data.memberIds)
           && (

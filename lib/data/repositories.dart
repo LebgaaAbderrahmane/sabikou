@@ -335,17 +335,14 @@ class GroupRepository {
 
     final groupId = codeSnap.data()!['gid'] as String;
     final groupRef = _groups.doc(groupId);
-    final groupSnap = await groupRef.get();
-    final data = groupSnap.data();
-    if (data == null) throw const JoinException(JoinFailure.invalidCode);
 
-    final memberIds = (data['memberIds'] as List?)?.whereType<String>().toList()
-        ?? const <String>[];
-    if (memberIds.contains(uid)) {
+    // A non-member cannot read the group document, so the preflight must only
+    // touch what the rules allow: the join code and this person's own member
+    // row. The 30-member cap is enforced by a rule on the group write itself.
+    final memberRef = groupRef.collection(Paths.members).doc(uid);
+    final existing = await memberRef.get();
+    if (existing.exists) {
       throw const JoinException(JoinFailure.alreadyMember);
-    }
-    if (memberIds.length >= Group.maxMembers) {
-      throw const JoinException(JoinFailure.groupFull);
     }
 
     final mine = await _groups.where('memberIds', arrayContains: uid).get();
@@ -368,7 +365,16 @@ class GroupRepository {
       {'joinedAt.$groupId': Dates.iso(Dates.today())},
       SetOptions(merge: true),
     );
-    await batch.commit();
+    try {
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      // The only write the rules can legitimately refuse here is the 30-member
+      // cap, since the client cannot read the group to count first.
+      if (error.code == 'permission-denied') {
+        throw const JoinException(JoinFailure.groupFull);
+      }
+      rethrow;
+    }
     return groupId;
   }
 

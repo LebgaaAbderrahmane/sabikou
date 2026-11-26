@@ -37,7 +37,7 @@ class S {
   static const pointsUnit = 'نقطة';
   static const ofMax = 'من';
   static const allDone = 'أتممت عادات اليوم';
-  static const nothingToday = 'لا عادات لهذا اليوم';
+  static const nothingToday = 'لا عبادات لهذا اليوم';
   static const backfillTitle = 'أمس';
   static const offlineNote = 'يمكنك التسجيل بدون إنترنت، وسيُحفظ عند الاتصال.';
 
@@ -46,14 +46,14 @@ class S {
   static const noGroupsSub =
       'أنشئ مجموعة وشارك رمزها مع أصدقائك، أو انضم برمز وصلك.';
   static const noCheckins = 'بداية أسبوع جديد. أول تسجيلة تنطلق منها.';
-  static const noHabits = 'لم تُختر عادات بعد.';
+  static const noHabits = 'لم تُختر عبادات بعد.';
 
   // Create group
   static const newGroup = 'مجموعة جديدة';
   static const groupName = 'اسم المجموعة';
   static const groupNameHint = 'مثال: أصحاب الخير';
   static const weekStart = 'بداية الأسبوع';
-  static const habitsTitle = 'العادات';
+  static const habitsTitle = 'عادات / عبادات';
   static const habitsSub = 'اختر ما تتابعونه في هذه المجموعة.';
   static const addCustomHabit = 'أضف عادة خاصة';
   static const customHabitHint = 'مثال: الاتصال بالجدة';
@@ -80,7 +80,8 @@ class S {
   static const weekOf = 'أسبوع';
   static const thisWeek = 'هذا الأسبوع';
   static const lastWeek = 'الأسبوع الماضي';
-  static const habitBreakdown = 'عادات الأسبوع';
+  static const habitBreakdown = 'عبادات الأسبوع';
+  static const breakdownHint = 'المنجز من المتاح هذا الأسبوع';
   static const noHabitCounts = 'لا تسجيلات هذا الأسبوع.';
 
   // Settings
@@ -122,7 +123,7 @@ class S {
   static const save = 'حفظ';
   static const cancel = 'إلغاء';
   static const delete = 'حذف';
-  static const habitLimit = 'الحد الأقصى 20 عادة للمجموعة.';
+  static const habitLimit = 'الحد الأقصى 20 عبادة للمجموعة.';
   static const customLimit = 'الحد الأقصى 8 عادات خاصة.';
   static const removeHabitConfirm = 'إزالة العادة من المجموعة؟ تبقى التسجيلات السابقة.';
 

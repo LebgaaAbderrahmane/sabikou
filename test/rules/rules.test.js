@@ -102,6 +102,42 @@ async function main() {
   });
   await check('a new member can join in one batch', batch.commit(), true);
 
+  // 2b. Join preflight: a non-member may read their own member row and the
+  // code document, but never the group document. This is what the client does
+  // now, and what broke joining when it used to read the group first.
+  await check(
+    'a non-member can read their own member row before joining',
+    getDoc(doc(eve, 'groups', GID, 'members', 'eve')),
+    true,
+  );
+
+  // 2c. The member cap is enforced on the write, because the client cannot read
+  // the group to count members beforehand.
+  await env.withSecurityRulesDisabled(async (context) => {
+    const admin = context.firestore();
+    const ids = Array.from({ length: 30 }, (_, i) => `m${i}`);
+    await setDoc(doc(admin, 'groups', 'full'), {
+      name: 'ممتلئة',
+      code: 'FULL22',
+      weekStartDay: 6,
+      rankingsVisible: true,
+      memberIds: ids,
+      createdBy: 'm0',
+      habits: { morning_adhkar: habit('morning_adhkar', 'أذكار الصباح') },
+    });
+    await setDoc(doc(admin, 'groupCodes', 'FULL22'), { gid: 'full' });
+  });
+  const late = env.authenticatedContext('late').firestore();
+  const lateJoin = writeBatch(late);
+  lateJoin.set(doc(late, 'groups', 'full', 'members', 'late'), {
+    role: 'member',
+    joinedDate: '2026-11-26',
+    displayName: 'Late',
+    avatar: 0,
+  });
+  lateJoin.update(doc(late, 'groups', 'full'), { memberIds: arrayUnion('late') });
+  await check('the 31st member is rejected by the rules', lateJoin.commit(), false);
+
   // 3. Privacy
   await check("Eve (not a member) cannot read the group", getDoc(doc(eve, 'groups', GID)), false);
   await check("Bob cannot read Alice's private check-ins", getDoc(doc(bob, 'users', 'alice', 'days', '2026-11-22')), false);
