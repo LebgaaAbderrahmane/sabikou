@@ -9,6 +9,7 @@ import '../data/repositories.dart';
 import '../data/tracker.dart';
 import '../domain/entities.dart';
 import '../domain/scoring.dart';
+import '../services/reminders.dart';
 
 final dbProvider = Provider<FirebaseFirestore>(
   (ref) => FirebaseFirestore.instance,
@@ -48,7 +49,18 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
     await auth.signInAnonymously();
     return;
   }
-  await ref.watch(userRepositoryProvider).ensureProfile(user.uid);
+  final repo = ref.watch(userRepositoryProvider);
+  await repo.ensureProfile(user.uid);
+
+  // Re-arm the daily reminder on every launch. Android drops scheduled alarms
+  // when the phone reboots or the app is updated, and the setting lives in the
+  // profile, so launch is the reliable moment to reconcile the two.
+  final profile = await repo.fetch(user.uid);
+  if (profile.remindersOn) {
+    await Reminders.schedule(profile.reminderMinutes);
+  } else {
+    await Reminders.cancel();
+  }
 });
 
 final profileProvider = StreamProvider<UserProfile?>((ref) {

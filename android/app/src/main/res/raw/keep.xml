@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  flutter_local_notifications resolves its small icon by name at runtime, so the
+  release resource shrinker cannot see the reference and removes it. Without
+  this, schedule() fails with "The resource ic_stat_mark could not be found".
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_mark" />

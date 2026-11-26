@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -9,14 +10,21 @@ import '../core/strings.dart';
 
 /// Daily on-device reminders.
 ///
-/// Push notifications would need a server, which Spark does not provide, so the
-/// app schedules one local notification per day on the phone itself. That keeps
-/// the retention nudge without any backend.
+/// Push would need a server, which the free plan does not provide, so the app
+/// schedules one local notification per day on the phone itself. One reminder,
+/// one channel, no drip campaign.
+///
+/// Three things this deliberately does *not* do: it never announces other
+/// people's results, never shows a missed day, and never fires for a reminder
+/// the user turned off.
 class Reminders {
   Reminders._();
 
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+
+  /// One id for one reminder. Reusing it means rescheduling always replaces
+  /// rather than stacking duplicates.
   static const int _reminderId = 1200;
   static bool _ready = false;
 
@@ -25,16 +33,20 @@ class Reminders {
       tz_data.initializeTimeZones();
       final name = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(name.identifier));
-    } catch (_) {
-      // Falling back to UTC only shifts the hour; the reminder still fires.
+    } catch (error) {
+      // UTC only shifts the hour; the reminder still fires at the right minute.
+      debugPrint('Reminders timezone failed: $error');
     }
 
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    // A notification small icon is drawn as a mask, so the launcher icon would
+    // render as a blank square. `ic_stat_mark` is the white silhouette.
+    const android = AndroidInitializationSettings('ic_stat_mark');
     const settings = InitializationSettings(android: android);
     try {
       await _plugin.initialize(settings: settings);
       _ready = true;
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Reminders init failed: $error');
       _ready = false;
     }
   }
@@ -59,6 +71,11 @@ class Reminders {
     ),
   );
 
+  /// Schedules (or reschedules) the daily reminder for [minutesFromMidnight].
+  ///
+  /// Inexact on purpose: `exactAllowWhileIdle` needs a special permission on
+  /// Android 12+, and a habit nudge does not justify asking for it. Android may
+  /// deliver it a few minutes late while the phone is dozing.
   static Future<void> schedule(int minutesFromMidnight) async {
     if (!_ready) return;
     await _plugin.cancel(id: _reminderId);
@@ -84,8 +101,9 @@ class Reminders {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
-    } catch (_) {
+    } catch (error) {
       // Never let a notification failure block saving the preference.
+      debugPrint('Reminders schedule failed: $error');
     }
   }
 

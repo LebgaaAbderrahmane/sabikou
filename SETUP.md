@@ -98,3 +98,29 @@ cd test/rules && npm test
 
 The emulator needs Java 21; the project itself only needs Java 17 for the
 Android build.
+
+## 8. Reminders
+
+One local notification per day, scheduled on the device. No server, no push.
+
+- The time and on/off switch live in the user profile, and every launch
+  re-arms or cancels the alarm to match (`bootstrapProvider`). That is what
+  recovers it after a reboot or an app update.
+- Two receivers in `AndroidManifest.xml` are required for that recovery —
+  removing them silently breaks reminders after the first reboot.
+- `res/raw/keep.xml` pins `ic_stat_mark`. Resource shrinking cannot see a
+  drawable that is only resolved by name at runtime, and without the pin the
+  icon fails in release builds only.
+
+**Xiaomi / Redmi / POCO:** MIUI defers alarms aggressively for apps that are
+not in its autostart list. Tell those members to open Settings → Apps →
+سابقوا and enable **Autostart** and set battery saver to **No restrictions**.
+Signs of the problem: the reminder arrives hours late, or only when the app is
+opened.
+
+Check on a connected phone:
+
+```bash
+adb shell dumpsys alarm | grep sabikou     # is an alarm armed?
+adb shell dumpsys notification | grep sabikou
+```
