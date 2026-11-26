@@ -150,7 +150,7 @@ class UserRepository {
         batch.delete(group.reference);
       } else {
         final promote = groupsRepo.nextAdminFor(others, wasAdmin);
-        if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+        if (promote != null) batch.update(promote, {'role': 'admin'});
         batch.update(group.reference, {
           'memberIds': FieldValue.arrayRemove([uid]),
         });
@@ -400,7 +400,7 @@ class GroupRepository {
       batch.delete(groupRef);
     } else {
       final promote = nextAdminFor(others, wasAdmin);
-      if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+      if (promote != null) batch.update(promote, {'role': 'admin'});
       batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
     }
     batch.delete(groupRef.collection(Paths.members).doc(uid));
@@ -427,7 +427,7 @@ class GroupRepository {
 
     final batch = _db.batch();
     final promote = nextAdminFor(others, targetWasAdmin);
-    if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+    if (promote != null) batch.update(promote, {'role': 'admin'});
     batch.delete(groupRef.collection(Paths.members).doc(uid));
     batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
     await batch.commit();
