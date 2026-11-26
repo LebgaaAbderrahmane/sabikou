@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function memberIdsOf(gid) {
+      return get(/databases/$(database)/documents/groups/$(gid)).data.memberIds;
+    }
+
+    function isMember(gid) {
+      return signedIn() && request.auth.uid in memberIdsOf(gid);
+    }
+
+    function isAdmin(gid) {
+      return isMember(gid)
+        && exists(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // A person's own identity and private check-ins. Nobody else can read a
+    // date, a habit or a timestamp from here — cross-member data is only ever
+    // exposed through the aggregated score documents below.
+    match /users/{uid} {
+      allow read, write: if isSelf(uid);
+
+      match /days/{day} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    match /groups/{gid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      // The creator writes the document already containing themselves.
+      allow create: if signedIn()
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // Any member may add or remove members; only an admin may change
+      // anything else (name, schedule, habit configuration, join code).
+      allow update: if signedIn() && (
+        (
+          isMember(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        )
+        || (
+          isAdmin(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name',
+            'weekStartDay',
+            'weekStartPrev',
+            'weekStartFrom',
+            'rankingsVisible',
+            'habits',
+            'code',
+            'memberIds',
+          ])
+        )
+        || (
+          // Joining: a non-member may add exactly themselves and change
+          // nothing else, in the same batch that creates their member doc.
+          signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+          && request.resource.data.memberIds.toSet()
+               .difference(resource.data.memberIds.toSet())
+               .hasOnly([request.auth.uid])
+        )
+      );
+
+      allow delete: if isAdmin(gid)
+        || (signedIn() && resource.data.memberIds.size() == 1
+            && request.auth.uid in resource.data.memberIds);
+
+      match /members/{uid} {
+        allow read: if isMember(gid) || isSelf(uid);
+        allow create, update: if isSelf(uid) && isMember(gid);
+        allow delete: if isSelf(uid) || isAdmin(gid);
+      }
+
+      // Aggregates only: totals and per-habit weekly counts, never dates.
+      match /weeks/{weekStart}/scores/{uid} {
+        allow read: if isMember(gid);
+        allow write: if isSelf(uid) && isMember(gid);
+      }
+    }
+
+    // Code -> group id. Codes are never listable, so guessing is the only way
+    // in, and the alphabet gives roughly a billion combinations.
+    match /groupCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn();
+      allow delete, update: if signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(resource.data.gid)).data.memberIds;
+    }
+  }
+}

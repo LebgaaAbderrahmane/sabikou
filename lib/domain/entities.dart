@@ -1,0 +1,262 @@
+import '../core/dates.dart';
+import 'habit.dart';
+import 'scoring.dart';
+
+/// The signed-in person's own record.
+///
+/// `joinedAt` maps a group id to the ISO date they joined, which is what lets
+/// a late joiner's maximum be clamped without an extra read per group.
+class UserProfile {
+  const UserProfile({
+    required this.uid,
+    this.displayName = '',
+    this.avatar = 0,
+    this.remindersOn = false,
+    this.reminderMinutes = 20 * 60,
+    this.joinedAt = const <String, String>{},
+  });
+
+  final String uid;
+  final String displayName;
+  final int avatar;
+  final bool remindersOn;
+
+  /// Minutes from local midnight.
+  final int reminderMinutes;
+  final Map<String, String> joinedAt;
+
+  bool get hasName => displayName.trim().isNotEmpty;
+
+  int? joinedDay(String groupId) => Dates.parseIso(joinedAt[groupId]);
+
+  Map<String, dynamic> toMap() => {
+    'displayName': displayName,
+    'avatar': avatar,
+    'remindersOn': remindersOn,
+    'reminderMinutes': reminderMinutes,
+    'joinedAt': joinedAt,
+    'createdAt': DateTime.now().toUtc().millisecondsSinceEpoch,
+  };
+
+  factory UserProfile.fromMap(String uid, Map<String, dynamic> map) {
+    final rawJoined = map['joinedAt'];
+    return UserProfile(
+      uid: uid,
+      displayName: map['displayName'] as String? ?? '',
+      avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+      remindersOn: map['remindersOn'] as bool? ?? false,
+      reminderMinutes: (map['reminderMinutes'] as num?)?.toInt() ?? 20 * 60,
+      joinedAt: {
+        if (rawJoined is Map)
+          for (final entry in rawJoined.entries)
+            entry.key.toString(): entry.value.toString(),
+      },
+    );
+  }
+
+  UserProfile copyWith({
+    String? displayName,
+    int? avatar,
+    bool? remindersOn,
+    int? reminderMinutes,
+  }) {
+    return UserProfile(
+      uid: uid,
+      displayName: displayName ?? this.displayName,
+      avatar: avatar ?? this.avatar,
+      remindersOn: remindersOn ?? this.remindersOn,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      joinedAt: joinedAt,
+    );
+  }
+}
+
+/// A group as its members see it, including its habit configuration.
+///
+/// Habit configs live on the group document rather than in a subcollection on
+/// purpose: the Today screen then needs exactly one read per group, and an
+/// admin editing one habit touches a single dotted path (`habits.<key>.field`)
+/// so concurrent joins and edits cannot overwrite each other.
+class Group {
+  const Group({
+    required this.id,
+    required this.name,
+    required this.code,
+    required this.weekStartDay,
+    required this.rankingsVisible,
+    required this.memberIds,
+    required this.createdBy,
+    required this.habits,
+    this.weekStartFrom,
+    this.weekStartPrev,
+  });
+
+  final String id;
+  final String name;
+  final String code;
+
+  /// 1 = Monday … 7 = Sunday, the value that applies from [weekStartFrom].
+  final int weekStartDay;
+
+  /// Day number from which [weekStartDay] takes effect. Null means it has
+  /// always been in force.
+  ///
+  /// Changing the start day mid-week would silently move every check-in into a
+  /// different week, so a change is always parked at the next boundary.
+  final int? weekStartFrom;
+
+  /// The start day in force before [weekStartFrom].
+  final int? weekStartPrev;
+
+  final bool rankingsVisible;
+  final List<String> memberIds;
+  final String createdBy;
+
+  /// habit key → configuration.
+  final Map<String, HabitConfig> habits;
+
+  static const maxMembers = 30;
+  static const maxGroups = 10;
+  static const maxHabits = 20;
+  static const maxCustomHabits = 8;
+
+  int startDayOn(int day) {
+    final from = weekStartFrom;
+    if (from != null && day < from) return weekStartPrev ?? weekStartDay;
+    return weekStartDay;
+  }
+
+  int get weekStartToday => Dates.weekStart(Dates.today(), startDayOn(Dates.today()));
+
+  bool get hasPendingWeekStart => weekStartFrom != null;
+
+  bool get isFull => memberIds.length >= maxMembers;
+
+  List<HabitConfig> get habitList {
+    final list = habits.values.toList();
+    list.sort((a, b) {
+      final slot = a.slot.index.compareTo(b.slot.index);
+      if (slot != 0) return slot;
+      final order = a.order.compareTo(b.order);
+      if (order != 0) return order;
+      return a.nameAr.compareTo(b.nameAr);
+    });
+    return list;
+  }
+
+  List<HabitConfig> get liveHabits =>
+      habitList.where((h) => !h.isRetired).toList();
+
+  int get customHabitCount => habits.values.where((h) => h.isCustom).length;
+
+  factory Group.fromMap(String id, Map<String, dynamic> map) {
+    final rawHabits = map['habits'];
+    final rawMembers = map['memberIds'];
+    return Group(
+      id: id,
+      name: map['name'] as String? ?? '',
+      code: map['code'] as String? ?? '',
+      weekStartDay: (map['weekStartDay'] as num?)?.toInt() ?? DateTime.saturday,
+      weekStartFrom: Dates.parseIso(map['weekStartFrom'] as String?),
+      weekStartPrev: (map['weekStartPrev'] as num?)?.toInt(),
+      rankingsVisible: map['rankingsVisible'] as bool? ?? true,
+      memberIds: [
+        if (rawMembers is List)
+          for (final id in rawMembers)
+            if (id is String) id,
+      ],
+      createdBy: map['createdBy'] as String? ?? '',
+      habits: {
+        if (rawHabits is Map)
+          for (final entry in rawHabits.entries)
+            if (entry.value is Map)
+              entry.key.toString(): HabitConfig.fromMap(
+                entry.key.toString(),
+                entry.value as Map<String, dynamic>,
+              ),
+      },
+    );
+  }
+}
+
+class Member {
+  const Member({
+    required this.uid,
+    required this.role,
+    required this.joinedDay,
+    required this.displayName,
+    required this.avatar,
+  });
+
+  final String uid;
+  final String role;
+  final int joinedDay;
+  final String displayName;
+  final int avatar;
+
+  bool get isAdmin => role == 'admin';
+
+  factory Member.fromMap(String uid, Map<String, dynamic> map) {
+    return Member(
+      uid: uid,
+      role: map['role'] as String? ?? 'member',
+      joinedDay: Dates.parseIso(map['joinedDate'] as String?) ?? 0,
+      displayName: map['displayName'] as String? ?? '',
+      avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// A member and their score for the displayed week, ready for the leaderboard.
+class RankedMember {
+  const RankedMember({
+    required this.member,
+    required this.score,
+    required this.rank,
+  });
+
+  final Member member;
+  final WeekScore score;
+
+  /// 1-based. Ties share a rank.
+  final int rank;
+}
+
+/// Rank by points, ties share a rank and fall back to alphabetical order —
+/// exactly the rule in the PRD, and the reason this is a pure function.
+List<RankedMember> rankMembers(
+  List<Member> members,
+  Map<String, WeekScore> scores,
+) {
+  final entries = members
+      .map(
+        (m) => RankedMember(
+          member: m,
+          score: scores[m.uid] ?? WeekScore.empty,
+          rank: 0,
+        ),
+      )
+      .toList();
+
+  final byPoints = [...entries]..sort((a, b) {
+    final points = b.score.total.compareTo(a.score.total);
+    if (points != 0) return points;
+    return a.member.displayName.compareTo(b.member.displayName);
+  });
+
+  var lastPoints = -1;
+  var lastRank = 0;
+  for (var i = 0; i < byPoints.length; i++) {
+    final entry = byPoints[i];
+    if (entry.score.total != lastPoints) {
+      lastRank = i + 1;
+      lastPoints = entry.score.total;
+    }
+    byPoints[i] = RankedMember(
+      member: entry.member,
+      score: entry.score,
+      rank: lastRank,
+    );
+  }
+  return byPoints;
+}

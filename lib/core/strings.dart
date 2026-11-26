@@ -27,6 +27,8 @@ class S {
   // Today
   static const pointsToday = 'نقاط اليوم';
   static const weekProgress = 'تقدّم الأسبوع';
+  static const weekPointsLabel = 'نقاط الأسبوع';
+  static const pointsUnit = 'نقطة';
   static const ofMax = 'من';
   static const allDone = 'أتممت عادات اليوم';
   static const nothingToday = 'لا عادات لهذا اليوم';
@@ -126,6 +128,10 @@ class S {
   static const googleLinkBtn = 'الربط بجوجل';
   static const googleLinked = 'حسابك مرتبط بجوجل';
   static const googleFailed = 'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
+  static const googleNotConfigured = 'الربط بجوجل غير مهيّأ في هذا الإصدار.';
+  static const reminderDenied =
+      'لم يُمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الهاتف.';
+  static const groupsCount = 'مجموعات';
   static const anonymousNote =
       'حسابك محفوظ على هذا الجهاز. لا تحذف التطبيق قبل ربط الحساب.';
   static const deleteAccount = 'حذف حسابي';

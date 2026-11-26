@@ -1,0 +1,86 @@
+# Setup
+
+Everything below is done once. The Firebase project `sabikou-app` already
+exists, the Android app is registered, Firestore is created in `europe-west1`,
+and the security rules are deployed.
+
+## 1. Required: enable anonymous sign-in
+
+The app cannot start without this — unknown users sign in anonymously on first
+launch.
+
+1. Open <https://console.firebase.google.com/project/sabikou-app/authentication>
+2. Click **Get started**
+3. **Sign-in method** → **Anonymous** → toggle on → **Save**
+
+Anonymous auth is free on Spark. (The REST API cannot do this step on the free
+plan: initialising Identity Platform programmatically requires billing, while
+the console does not.)
+
+## 2. Optional: Google account linking
+
+Lets a member keep their history after changing phone or reinstalling. Skip it
+and the button in حسابي stays disabled with a short notice.
+
+1. **Authentication → Sign-in method → Google → Enable**, pick a support email.
+2. Add your signing certificate fingerprint:
+   ```bash
+   keytool -list -v -keystore ~/.android/debug.keystore \
+     -alias androiddebugkey -storepass android -keypass android | grep SHA1
+   ```
+   Paste it into **Project settings → Your apps → Android → Add fingerprint**.
+   Rebuild and reinstall the app afterwards.
+3. **Authentication → Sign-in method → Google → Web SDK configuration** → copy
+   the **Web client ID**.
+4. Build with it:
+   ```bash
+   flutter build apk --release \
+     --dart-define=GOOGLE_SERVER_CLIENT_ID=1234-abc.apps.googleusercontent.com
+   ```
+
+Release builds currently sign with the debug keystore, so the debug SHA-1 is
+the one that matters. Before any public release, generate a real keystore and
+update `android/app/build.gradle.kts`.
+
+## 3. Deploying rules after a change
+
+```bash
+firebase deploy --only firestore:rules --project sabikou-app
+```
+
+## 4. Database region
+
+Firestore is in `europe-west1`, chosen as the best compromise for the Maghreb
+and the Gulf (roughly 50–140 ms). The location is permanent. If the group is
+somewhere else, this is the only moment it is cheap to change:
+
+```bash
+firebase firestore:databases:delete "(default)" --project sabikou-app --force
+# wait ~5 minutes for the id to be released
+firebase firestore:databases:create "(default)" \
+  --location me-central1 --project sabikou-app
+firebase deploy --only firestore:rules --project sabikou-app
+```
+
+## 5. Handing out the app
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+Send `app-arm64-v8a-release.apk` to the group (that covers essentially every
+phone from 2020 onwards; keep the universal `app-release.apk` as a fallback).
+Each person installs it once, allowing "install unknown apps" when prompted.
+There is no Play Store listing and no auto-update: a new build must be sent
+again by hand.
+
+Do tell them one thing: **the account lives on the device**. Reinstalling the
+app, or clearing its data, loses the account and its history unless they have
+linked Google first.
+
+## 6. Cost guardrails
+
+Stay on Spark. The pilot uses a small fraction of the free tier. The only
+realistic way to leave it is a bug that loops writes, and the tracker is
+idempotent by design, so a loop would show up as a flat line in the usage
+chart rather than a bill. If you ever move to Blaze, set a budget alert first.

@@ -1,0 +1,494 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../core/dates.dart';
+import '../domain/entities.dart';
+import '../domain/habit.dart';
+import '../domain/scoring.dart';
+
+class Paths {
+  Paths._();
+
+  static const users = 'users';
+  static const days = 'days';
+  static const groups = 'groups';
+  static const members = 'members';
+  static const weeks = 'weeks';
+  static const scores = 'scores';
+  static const groupCodes = 'groupCodes';
+}
+
+/// 32 characters with every ambiguous glyph removed (no I, O, 0, 1).
+const String _codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+final Random _random = Random.secure();
+
+String newJoinCode() => List.generate(
+  6,
+  (_) => _codeAlphabet[_random.nextInt(_codeAlphabet.length)],
+).join();
+
+/// Accepts what an Arabic keyboard actually produces.
+String normalizeJoinCode(String input) {
+  var value = input.trim().toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  const easternDigits = '۰۱۲۳۴۵۶۷۸۹';
+  for (var i = 0; i < 10; i++) {
+    value = value
+        .replaceAll(arabicDigits[i], '$i')
+        .replaceAll(easternDigits[i], '$i');
+  }
+  return value;
+}
+
+enum JoinFailure {
+  invalidCode,
+  alreadyMember,
+  groupFull,
+  tooManyGroups,
+}
+
+class JoinException implements Exception {
+  const JoinException(this.failure);
+  final JoinFailure failure;
+}
+
+class UserRepository {
+  UserRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> doc(String uid) =>
+      _db.collection(Paths.users).doc(uid);
+
+  Stream<UserProfile?> watch(String uid) => doc(uid).snapshots().map((snap) {
+    final data = snap.data();
+    return data == null ? null : UserProfile.fromMap(uid, data);
+  });
+
+  Future<UserProfile> fetch(String uid) async {
+    final snap = await doc(uid).get();
+    return UserProfile.fromMap(uid, snap.data() ?? const {});
+  }
+
+  Future<void> ensureProfile(String uid) async {
+    final snap = await doc(uid).get();
+    if (snap.exists) return;
+    await doc(uid).set(UserProfile(uid: uid).toMap());
+  }
+
+  /// Saving a name or avatar must be visible in every group immediately, so we
+  /// fan the change out to the member documents the leaderboard reads.
+  Future<void> saveIdentity(
+    String uid, {
+    required String displayName,
+    required int avatar,
+  }) async {
+    final batch = _db.batch();
+    batch.set(
+      doc(uid),
+      {'displayName': displayName, 'avatar': avatar},
+      SetOptions(merge: true),
+    );
+
+    final groups = await _db
+        .collection(Paths.groups)
+        .where('memberIds', arrayContains: uid)
+        .get();
+    for (final group in groups.docs) {
+      batch.set(
+        group.reference.collection(Paths.members).doc(uid),
+        {'displayName': displayName, 'avatar': avatar},
+        SetOptions(merge: true),
+      );
+    }
+    await batch.commit();
+  }
+
+  Future<void> saveReminder(
+    String uid, {
+    required bool enabled,
+    required int minutes,
+  }) {
+    return doc(uid).set(
+      {'remindersOn': enabled, 'reminderMinutes': minutes},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Leaves every group, deletes every check-in, then the profile itself.
+  ///
+  /// Past weeks in other people's groups change as a result, which the PRD
+  /// accepts as long as the deletion screen says so before confirming.
+  Future<void> deleteEverything(String uid) async {
+    final groups = await _db
+        .collection(Paths.groups)
+        .where('memberIds', arrayContains: uid)
+        .get();
+
+    for (var i = 0; i < groups.docs.length; i += 400) {
+      final slice = groups.docs.skip(i).take(400);
+      final batch = _db.batch();
+      for (final group in slice) {
+        batch.delete(group.reference.collection(Paths.members).doc(uid));
+        batch.update(group.reference, {
+          'memberIds': FieldValue.arrayRemove([uid]),
+        });
+      }
+      await batch.commit();
+    }
+
+    for (final group in groups.docs) {
+      final memberIds =
+          (group.data()['memberIds'] as List?)?.whereType<String>().toList() ??
+          const <String>[];
+      if (memberIds.length <= 1) {
+        final code = group.data()['code'] as String? ?? '';
+        final batch = _db.batch();
+        if (code.isNotEmpty) {
+          batch.delete(_db.collection(Paths.groupCodes).doc(code));
+        }
+        batch.delete(group.reference);
+        await batch.commit();
+      } else {
+        await GroupRepository(_db).promoteIfAdminLeft(group.id, uid);
+      }
+    }
+
+    while (true) {
+      final days = await doc(uid).collection(Paths.days).limit(400).get();
+      if (days.docs.isEmpty) break;
+      final batch = _db.batch();
+      for (final day in days.docs) {
+        batch.delete(day.reference);
+      }
+      await batch.commit();
+    }
+
+    await doc(uid).delete();
+  }
+}
+
+class CheckinRepository {
+  CheckinRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> _days(String uid) =>
+      _db.collection(Paths.users).doc(uid).collection(Paths.days);
+
+  Set<String> _keys(Map<String, dynamic> data) {
+    final raw = data['habits'];
+    if (raw is! Map) return <String>{};
+    return {
+      for (final entry in raw.entries)
+        if (entry.value == true) entry.key.toString(),
+    };
+  }
+
+  /// Every checked habit for [day].
+  Stream<Set<String>> watchDay(String uid, int day) => _days(uid)
+      .doc(Dates.iso(day))
+      .snapshots()
+      .map((snap) => snap.data() == null ? <String>{} : _keys(snap.data()!));
+
+  /// Check-ins for a date window, keyed by day number.
+  ///
+  /// The Today screen asks for the last 14 days so it can serve groups that
+  /// start their week on different days from a single query.
+  Stream<Map<int, Set<String>>> watchWindow(
+    String uid, {
+    required int from,
+    required int to,
+  }) {
+    return _days(uid)
+        .where('day', isGreaterThanOrEqualTo: from)
+        .where('day', isLessThanOrEqualTo: to)
+        .snapshots()
+        .map(
+          (snap) => {
+            for (final doc in snap.docs)
+              if (doc.data()['day'] is num)
+                (doc.data()['day'] as num).toInt(): _keys(doc.data()),
+          },
+        );
+  }
+}
+
+class GroupRepository {
+  GroupRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _groups =>
+      _db.collection(Paths.groups);
+
+  Stream<List<Group>> watchMine(String uid) => _groups
+      .where('memberIds', arrayContains: uid)
+      .snapshots()
+      .map(
+        (snap) => snap.docs
+            .map((doc) => Group.fromMap(doc.id, doc.data()))
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name)),
+      );
+
+  Stream<List<Member>> watchMembers(String groupId) => _groups
+      .doc(groupId)
+      .collection(Paths.members)
+      .snapshots()
+      .map((snap) {
+        final members = snap.docs
+            .map((doc) => Member.fromMap(doc.id, doc.data()))
+            .toList();
+        members.sort((a, b) {
+          if (a.isAdmin != b.isAdmin) return a.isAdmin ? -1 : 1;
+          final joined = a.joinedDay.compareTo(b.joinedDay);
+          if (joined != 0) return joined;
+          return a.displayName.compareTo(b.displayName);
+        });
+        return members;
+      });
+
+  Stream<Map<String, WeekScore>> watchWeekScores(
+    String groupId,
+    int weekStart,
+  ) {
+    return _groups
+        .doc(groupId)
+        .collection(Paths.weeks)
+        .doc(Dates.iso(weekStart))
+        .collection(Paths.scores)
+        .snapshots()
+        .map(
+          (snap) => {
+            for (final doc in snap.docs)
+              doc.id: WeekScore.fromMap(doc.data()),
+          },
+        );
+  }
+
+  Future<String> create({
+    required String uid,
+    required String displayName,
+    required int avatar,
+    required String name,
+    required int weekStartDay,
+    required List<HabitConfig> habits,
+  }) async {
+    final groupRef = _groups.doc();
+    var code = newJoinCode();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final exists = await _db.collection(Paths.groupCodes).doc(code).get();
+      if (!exists.exists) break;
+      code = newJoinCode();
+    }
+
+    final today = Dates.today();
+    final batch = _db.batch();
+    batch.set(groupRef, {
+      'name': name,
+      'code': code,
+      'weekStartDay': weekStartDay,
+      'rankingsVisible': true,
+      'memberIds': [uid],
+      'createdBy': uid,
+      'habits': {for (final habit in habits) habit.key: habit.toMap()},
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    batch.set(groupRef.collection(Paths.members).doc(uid), {
+      'role': 'admin',
+      'joinedDate': Dates.iso(today),
+      'displayName': displayName,
+      'avatar': avatar,
+    });
+
+    batch.set(_db.collection(Paths.groupCodes).doc(code), {'gid': groupRef.id});
+
+    batch.set(
+      _db.collection(Paths.users).doc(uid),
+      {'joinedAt.${groupRef.id}': Dates.iso(today)},
+      SetOptions(merge: true),
+    );
+
+    await batch.commit();
+    return groupRef.id;
+  }
+
+  Future<String> join({
+    required String uid,
+    required String displayName,
+    required int avatar,
+    required String code,
+  }) async {
+    final normalized = normalizeJoinCode(code);
+    final codeSnap = await _db
+        .collection(Paths.groupCodes)
+        .doc(normalized)
+        .get();
+    if (!codeSnap.exists) throw const JoinException(JoinFailure.invalidCode);
+
+    final groupId = codeSnap.data()!['gid'] as String;
+    final groupRef = _groups.doc(groupId);
+    final groupSnap = await groupRef.get();
+    final data = groupSnap.data();
+    if (data == null) throw const JoinException(JoinFailure.invalidCode);
+
+    final memberIds = (data['memberIds'] as List?)?.whereType<String>().toList()
+        ?? const <String>[];
+    if (memberIds.contains(uid)) {
+      throw const JoinException(JoinFailure.alreadyMember);
+    }
+    if (memberIds.length >= Group.maxMembers) {
+      throw const JoinException(JoinFailure.groupFull);
+    }
+
+    final mine = await _groups.where('memberIds', arrayContains: uid).get();
+    if (mine.docs.length >= Group.maxGroups) {
+      throw const JoinException(JoinFailure.tooManyGroups);
+    }
+
+    final batch = _db.batch();
+    batch.set(groupRef.collection(Paths.members).doc(uid), {
+      'role': 'member',
+      'joinedDate': Dates.iso(Dates.today()),
+      'displayName': displayName,
+      'avatar': avatar,
+    });
+    batch.update(groupRef, {
+      'memberIds': FieldValue.arrayUnion([uid]),
+    });
+    batch.set(
+      _db.collection(Paths.users).doc(uid),
+      {'joinedAt.$groupId': Dates.iso(Dates.today())},
+      SetOptions(merge: true),
+    );
+    await batch.commit();
+    return groupId;
+  }
+
+  Future<void> leave({required String uid, required String groupId}) async {
+    final groupSnap = await _groups.doc(groupId).get();
+    final data = groupSnap.data() ?? const <String, dynamic>{};
+    final memberIds = (data['memberIds'] as List?)?.whereType<String>().toList()
+        ?? const <String>[];
+    final code = data['code'] as String? ?? '';
+    final remaining = memberIds.where((id) => id != uid).toList();
+
+    final batch = _db.batch();
+    batch.delete(_groups.doc(groupId).collection(Paths.members).doc(uid));
+    batch.update(_groups.doc(groupId), {
+      'memberIds': FieldValue.arrayRemove([uid]),
+    });
+    batch.set(
+      _db.collection(Paths.users).doc(uid),
+      {'joinedAt.$groupId': FieldValue.delete()},
+      SetOptions(merge: true),
+    );
+    if (remaining.isEmpty) {
+      // Nobody left: do not leave an orphaned group nobody can ever join or
+      // manage again.
+      if (code.isNotEmpty) {
+        batch.delete(_db.collection(Paths.groupCodes).doc(code));
+      }
+      batch.delete(_groups.doc(groupId));
+    }
+    await batch.commit();
+
+    if (remaining.isNotEmpty) {
+      await promoteIfAdminLeft(groupId, uid);
+    }
+  }
+
+  Future<void> removeMember({
+    required String groupId,
+    required String uid,
+  }) async {
+    final batch = _db.batch();
+    batch.delete(_groups.doc(groupId).collection(Paths.members).doc(uid));
+    batch.update(_groups.doc(groupId), {
+      'memberIds': FieldValue.arrayRemove([uid]),
+    });
+    await batch.commit();
+    await promoteIfAdminLeft(groupId, uid);
+  }
+
+  /// A group must never be left without an admin, or nobody can manage its
+  /// habits, settings or join code again. The longest-standing member takes
+  /// over.
+  Future<void> promoteIfAdminLeft(String groupId, String departingUid) async {
+    final snap = await _groups.doc(groupId).collection(Paths.members).get();
+    final remaining = snap.docs.where((doc) => doc.id != departingUid).toList();
+    if (remaining.isEmpty) return;
+    if (remaining.any((doc) => doc.data()['role'] == 'admin')) return;
+
+    remaining.sort((a, b) {
+      final left = a.data()['joinedDate'] as String? ?? '';
+      final right = b.data()['joinedDate'] as String? ?? '';
+      return left.compareTo(right);
+    });
+    await _groups
+        .doc(groupId)
+        .collection(Paths.members)
+        .doc(remaining.first.id)
+        .update({'role': 'admin'});
+  }
+
+  Future<void> updateSettings(
+    String groupId, {
+    String? name,
+    bool? rankingsVisible,
+  }) async {
+    final patch = <String, dynamic>{};
+    if (name != null) patch['name'] = name;
+    if (rankingsVisible != null) patch['rankingsVisible'] = rankingsVisible;
+    if (patch.isEmpty) return;
+    await _groups.doc(groupId).update(patch);
+  }
+
+  /// A new start day is parked at the next week boundary, so the week in
+  /// progress is never recomputed and no finished week changes.
+  Future<void> changeWeekStart(Group group, int newDay) async {
+    final today = Dates.today();
+    final effective = group.startDayOn(today);
+    if (newDay == effective) return;
+    final nextStart = Dates.weekStart(today, effective) + 7;
+    await _groups.doc(group.id).update({
+      'weekStartPrev': effective,
+      'weekStartDay': newDay,
+      'weekStartFrom': Dates.iso(nextStart),
+    });
+  }
+
+  Future<void> saveHabit(String groupId, HabitConfig habit) {
+    return _groups.doc(groupId).update({
+      'habits.${habit.key}': habit.toMap(),
+    });
+  }
+
+  /// Removal is a retirement, not a delete: `activeTo` is today, so today's
+  /// points survive and past weeks are untouched. It stops counting tomorrow.
+  Future<void> retireHabit(String groupId, String habitKey) {
+    return _groups.doc(groupId).update({
+      'habits.$habitKey.activeTo': Dates.iso(Dates.today()),
+    });
+  }
+
+  Future<void> regenerateCode(Group group) async {
+    var code = newJoinCode();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final exists = await _db.collection(Paths.groupCodes).doc(code).get();
+      if (!exists.exists) break;
+      code = newJoinCode();
+    }
+    final batch = _db.batch();
+    if (group.code.isNotEmpty) {
+      batch.delete(_db.collection(Paths.groupCodes).doc(group.code));
+    }
+    batch.set(_db.collection(Paths.groupCodes).doc(code), {'gid': group.id});
+    batch.update(_groups.doc(group.id), {'code': code});
+    await batch.commit();
+  }
+}

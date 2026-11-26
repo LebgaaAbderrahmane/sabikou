@@ -1,0 +1,216 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/dates.dart';
+import '../data/repositories.dart';
+import '../data/tracker.dart';
+import '../domain/entities.dart';
+import '../domain/scoring.dart';
+
+final dbProvider = Provider<FirebaseFirestore>(
+  (ref) => FirebaseFirestore.instance,
+);
+final authProvider = Provider<FirebaseAuth>((ref) => FirebaseAuth.instance);
+
+final userRepositoryProvider = Provider(
+  (ref) => UserRepository(ref.watch(dbProvider)),
+);
+final groupRepositoryProvider = Provider(
+  (ref) => GroupRepository(ref.watch(dbProvider)),
+);
+final checkinRepositoryProvider = Provider(
+  (ref) => CheckinRepository(ref.watch(dbProvider)),
+);
+final trackerProvider = Provider((ref) => Tracker(ref.watch(dbProvider)));
+
+final authUserProvider = StreamProvider<User?>(
+  (ref) => ref.watch(authProvider).authStateChanges(),
+);
+
+final uidProvider = Provider<String?>(
+  (ref) => ref.watch(authUserProvider).asData?.value?.uid,
+);
+
+/// Signs in anonymously on first launch and guarantees a profile document.
+///
+/// It watches the auth stream, so a newly created account (for example after
+/// deleting the old one) gets its profile created without any manual wiring.
+final bootstrapProvider = FutureProvider<void>((ref) async {
+  final auth = ref.watch(authProvider);
+  final signedIn = ref.watch(authUserProvider);
+  final user = signedIn.asData?.value ?? auth.currentUser;
+
+  if (user == null) {
+    if (signedIn.isLoading) return;
+    await auth.signInAnonymously();
+    return;
+  }
+  await ref.watch(userRepositoryProvider).ensureProfile(user.uid);
+});
+
+final profileProvider = StreamProvider<UserProfile?>((ref) {
+  final uid = ref.watch(uidProvider);
+  if (uid == null) return Stream<UserProfile?>.value(null);
+  return ref.watch(userRepositoryProvider).watch(uid);
+});
+
+final myGroupsProvider = StreamProvider<List<Group>>((ref) {
+  final uid = ref.watch(uidProvider);
+  if (uid == null) return Stream<List<Group>>.value(const []);
+  return ref.watch(groupRepositoryProvider).watchMine(uid);
+});
+
+final membersProvider = StreamProvider.family<List<Member>, String>(
+  (ref, groupId) =>
+      ref.watch(groupRepositoryProvider).watchMembers(groupId),
+);
+
+final scoresProvider =
+    StreamProvider.family<
+      Map<String, WeekScore>,
+      ({String groupId, int weekStart})
+    >(
+      (ref, arg) => ref
+          .watch(groupRepositoryProvider)
+          .watchWeekScores(arg.groupId, arg.weekStart),
+    );
+
+/// The local calendar date, re-emitted at midnight so an app left open
+/// overnight moves to the new day without a restart.
+class TodayNotifier extends Notifier<int> {
+  Timer? _timer;
+
+  @override
+  int build() {
+    _schedule();
+    ref.onDispose(() => _timer?.cancel());
+    return Dates.today();
+  }
+
+  void _schedule() {
+    _timer?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1);
+    _timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () {
+      state = Dates.today();
+      _schedule();
+    });
+  }
+
+  void refresh() => state = Dates.today();
+}
+
+final todayProvider = NotifierProvider<TodayNotifier, int>(TodayNotifier.new);
+
+/// Check-ins for a rolling window wide enough to contain every group's current
+/// week, whatever day each group starts on.
+final windowProvider = StreamProvider<Map<int, Set<String>>>((ref) {
+  final uid = ref.watch(uidProvider);
+  final today = ref.watch(todayProvider);
+  if (uid == null) return Stream<Map<int, Set<String>>>.value(const {});
+  return ref
+      .watch(checkinRepositoryProvider)
+      .watchWindow(uid, from: today - 13, to: today);
+});
+
+/// Today's habits from every group, deduplicated by habit key.
+final mergedHabitsProvider = Provider<List<MergedHabit>>((ref) {
+  final groups = ref.watch(myGroupsProvider).asData?.value ?? const <Group>[];
+  final today = ref.watch(todayProvider);
+  return mergeHabits(
+    habitsByGroup: {for (final group in groups) group.id: group.habitList},
+    day: today,
+  );
+});
+
+/// Everything the Today screen needs, already consistent with each other.
+class TodayView {
+  const TodayView({
+    required this.day,
+    required this.groups,
+    required this.habits,
+    required this.window,
+    required this.profile,
+    required this.canBackfill,
+  });
+
+  final int day;
+  final List<Group> groups;
+  final List<MergedHabit> habits;
+  final Map<int, Set<String>> window;
+  final UserProfile profile;
+  final bool canBackfill;
+
+  Set<String> checkedOn(int day) => window[day] ?? const <String>{};
+
+  /// Points earned this week, summed across groups exactly as the leaderboard
+  /// would show them.
+  int get weekPoints {
+    var total = 0;
+    for (final group in groups) {
+      final weekStart = Dates.weekStart(day, group.startDayOn(day));
+      total += computeWeekScore(
+        habits: group.habits.values,
+        checkinsByDay: {
+          for (var d = weekStart; d <= weekStart + 6; d++)
+            if (window[d]?.isNotEmpty ?? false) d: window[d]!,
+        },
+        weekStart: weekStart,
+        joinedDay: profile.joinedDay(group.id),
+      ).total;
+    }
+    return total;
+  }
+
+  int get checkedToday => checkedOn(day).length;
+}
+
+final todayViewProvider = Provider<AsyncValue<TodayView>>((ref) {
+  final groupsAsync = ref.watch(myGroupsProvider);
+  final windowAsync = ref.watch(windowProvider);
+  final profileAsync = ref.watch(profileProvider);
+  final today = ref.watch(todayProvider);
+
+  if (groupsAsync.isLoading || windowAsync.isLoading || profileAsync.isLoading) {
+    return const AsyncValue.loading();
+  }
+  if (groupsAsync.hasError) {
+    return AsyncValue.error(
+      groupsAsync.error!,
+      groupsAsync.stackTrace ?? StackTrace.empty,
+    );
+  }
+  if (windowAsync.hasError) {
+    return AsyncValue.error(
+      windowAsync.error!,
+      windowAsync.stackTrace ?? StackTrace.empty,
+    );
+  }
+  final profile = profileAsync.asData?.value;
+
+  final groups = groupsAsync.asData?.value ?? const <Group>[];
+  final yesterday = today - 1;
+  final canBackfill =
+      groups.isNotEmpty &&
+      groups.every(
+        (group) =>
+            Dates.weekStart(yesterday, group.startDayOn(yesterday)) ==
+            Dates.weekStart(today, group.startDayOn(today)),
+      );
+
+  return AsyncValue.data(
+    TodayView(
+      day: today,
+      groups: groups,
+      habits: ref.watch(mergedHabitsProvider),
+      window: windowAsync.asData?.value ?? const {},
+      profile:
+          profile ??
+          const UserProfile(uid: ''),
+      canBackfill: canBackfill,
+    ),
+  );
+});

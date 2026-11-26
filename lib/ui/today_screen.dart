@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/dates.dart';
+import '../core/strings.dart';
+import '../core/theme.dart';
+import '../data/providers.dart';
+
+import '../domain/habit.dart';
+import '../domain/scoring.dart';
+import 'create_group_screen.dart';
+import 'join_group_screen.dart';
+import 'widgets.dart';
+
+class TodayScreen extends ConsumerStatefulWidget {
+  const TodayScreen({super.key});
+
+  @override
+  ConsumerState<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends ConsumerState<TodayScreen> {
+  bool _yesterday = false;
+
+  Future<void> _toggle(TodayView view, int day, String key, bool on) async {
+    final uid = ref.read(uidProvider);
+    if (uid == null) return;
+    try {
+      await ref
+          .read(trackerProvider)
+          .toggle(
+            uid: uid,
+            day: day,
+            habitKey: key,
+            on: on,
+            window: view.window,
+            groups: view.groups,
+            profile: view.profile,
+          );
+    } catch (_) {
+      if (mounted) showSnack(context, S.errorGeneric);
+    }
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(myGroupsProvider);
+    ref.invalidate(windowProvider);
+    ref.read(todayProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(todayViewProvider);
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: async.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stack) =>
+              AsyncErrorView(error: error, onRetry: _refresh),
+          data: (view) => RefreshIndicator(
+            onRefresh: _refresh,
+            child: _buildBody(view),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(TodayView view) {
+    final day = view.day - (_yesterday ? 1 : 0);
+    final merged = mergeHabits(
+      habitsByGroup: {for (final group in view.groups) group.id: group.habitList},
+      day: day,
+    );
+    final checked = view.checkedOn(day);
+    final completed = merged
+        .where((m) => checked.contains(m.habit.key))
+        .length;
+    final groupNames = {for (final g in view.groups) g.id: g.name};
+    final allDone = merged.isNotEmpty && completed == merged.length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                S.appName,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            if (view.canBackfill)
+              _DaySwitch(
+                yesterday: _yesterday,
+                onChanged: (value) => setState(() => _yesterday = value),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (view.groups.isEmpty)
+          EmptyCard(
+            icon: Icons.groups_outlined,
+            title: S.noGroupsTitle,
+            body: S.noGroupsSub,
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CreateGroupScreen(),
+                  ),
+                ),
+                child: const Text(S.createGroup),
+              ),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const JoinGroupScreen(),
+                  ),
+                ),
+                child: const Text(S.joinGroup),
+              ),
+            ],
+          )
+        else ...[
+          _ProgressCard(
+            day: day,
+            completed: completed,
+            total: merged.length,
+            weekPoints: view.weekPoints,
+            allDone: allDone,
+          ),
+          if (merged.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: EmptyCard(
+                icon: Icons.self_improvement_rounded,
+                title: S.nothingToday,
+                body: S.offlineNote,
+              ),
+            )
+          else
+            for (final slot in DaySlot.values)
+              if (merged.any((m) => m.habit.slot == slot)) ...[
+                SectionLabel(S.slotLabels[slot.name] ?? ''),
+                for (final item in merged.where((m) => m.habit.slot == slot))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: HabitTile(
+                      habit: item.habit,
+                      checked: checked.contains(item.habit.key),
+                      groupLabels: [
+                        for (final id in item.activeGroupIds)
+                          if (groupNames[id] != null) groupNames[id]!,
+                      ],
+                      onTap: () => _toggle(
+                        view,
+                        day,
+                        item.habit.key,
+                        !checked.contains(item.habit.key),
+                      ),
+                    ),
+                  ),
+              ],
+          if (!allDone && merged.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text(
+                S.offlineNote,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DaySwitch extends StatelessWidget {
+  const _DaySwitch({required this.yesterday, required this.onChanged});
+
+  final bool yesterday;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(value: false, label: Text(S.today)),
+        ButtonSegment(value: true, label: Text(S.backfillTitle)),
+      ],
+      selected: {yesterday},
+      onSelectionChanged: (value) => onChanged(value.first),
+      style: ButtonStyle(
+        textStyle: WidgetStatePropertyAll(
+          Theme.of(context).textTheme.labelMedium,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({
+    required this.day,
+    required this.completed,
+    required this.total,
+    required this.weekPoints,
+    required this.allDone,
+  });
+
+  final int day;
+  final int completed;
+  final int total;
+  final int weekPoints;
+  final bool allDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final ratio = total == 0 ? 0.0 : completed / total;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            ProgressRing(
+              value: ratio,
+              centerTop: '$completed',
+              centerBottom: '/$total',
+              size: 104,
+            ),
+            const SizedBox(width: 22),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    Dates.full(day),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${S.weekPointsLabel}: $weekPoints ${S.pointsUnit}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  if (allDone)
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 18,
+                          color: AppColors.gold,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            S.allDone,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: AppColors.gold,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    Text(
+                      '$completed ${S.ofMax} $total',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurface.withValues(alpha: 0.5),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

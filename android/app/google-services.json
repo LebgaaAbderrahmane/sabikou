@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "984277948483",
+    "project_id": "sabikou-app",
+    "storage_bucket": "sabikou-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:984277948483:android:379c18f2a21ca8900e1cf6",
+        "android_client_info": {
+          "package_name": "dev.abdou.sabikou"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB0Qyv8OJyXhOtTdHlYBx4bppDRq2kYUKc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
