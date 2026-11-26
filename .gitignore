@@ -53,3 +53,7 @@ android/key.properties
 *.keystore
 
 dist/
+
+# Release artifacts are uploaded by tool/release.sh, not committed
+hosting/*.apk
+hosting/update.json

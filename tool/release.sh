@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Builds a release APK and publishes it as a GitHub release, which is also what
-# the in-app update check reads.
+# Builds a release APK and publishes it to Firebase Hosting, which is what the
+# in-app update check reads.
 #
 #   ./tool/release.sh            bump the build number only
 #   ./tool/release.sh 0.3.0      set a new version and bump the build number
 #
-# Requires: flutter, gh (authenticated), and ~/keys/sabikou-release.jks from
-# android/key.properties.
+# Requires: flutter, firebase (authenticated), and ~/keys/sabikou-release.jks
+# referenced by android/key.properties.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="LegbaaAbderrahmane/sabikou"
+SITE="https://sabikou-app.web.app"
 APK_ARM64="app-arm64-v8a-release.apk"
 APK_ARM32="app-armeabi-v7a-release.apk"
 
@@ -28,38 +28,31 @@ if [[ ! -f android/key.properties ]]; then
   exit 1
 fi
 
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Working tree is dirty. Commit or stash first." >&2
-  exit 1
-fi
-
-echo "Releasing $name+$next_code (was $name+$code)"
+echo "Releasing ${name}+${next_code} (was ${name}+${code})"
 sed -i "s/^version: .*/version: ${name}+${next_code}/" pubspec.yaml
 
 flutter build apk --release --split-per-abi
 
-tag="v${name}"
-json="build/update.json"
-cat > "$json" <<EOF
+mkdir -p hosting
+cp "build/app/outputs/flutter-apk/${APK_ARM64}" "hosting/${APK_ARM64}"
+cp "build/app/outputs/flutter-apk/${APK_ARM32}" "hosting/${APK_ARM32}"
+
+cat > hosting/update.json <<EOF
 {
   "versionCode": ${next_code},
   "versionName": "${name}",
-  "apkUrl": "https://github.com/${REPO}/releases/download/${tag}/${APK_ARM64}",
+  "apkUrl": "${SITE}/${APK_ARM64}",
+  "apkUrl32": "${SITE}/${APK_ARM32}",
   "notes": "${RELEASE_NOTES:-}"
 }
 EOF
 
-gh release create "$tag" \
-  "build/app/outputs/flutter-apk/${APK_ARM64}" \
-  "build/app/outputs/flutter-apk/${APK_ARM32}" \
-  "$json" \
-  --repo "$REPO" \
-  --title "سابقوا ${name}" \
-  --notes "${RELEASE_NOTES:-تحديث جديد}"
+firebase deploy --only hosting --project sabikou-app
 
 git add pubspec.yaml
 git commit -m "Release ${name}+${next_code}" >/dev/null
-git push
+git push || echo "push failed: the code is committed locally"
 
 echo
-echo "Published ${tag}. Everyone on an older build is offered it on next launch."
+echo "Published ${name}+${next_code} to ${SITE}"
+echo "Everyone on an older build is offered it on next launch."

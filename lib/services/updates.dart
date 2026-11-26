@@ -29,10 +29,10 @@ class UpdateInfo {
 
 /// Checks for a newer build without a server.
 ///
-/// The app is handed out as an APK, so updates follow the same route: a GitHub
-/// release carries the new APK plus a tiny `update.json`. That URL always
-/// resolves to the newest release, needs no API token and has no rate limit
-/// worth worrying about at this size.
+/// The app is handed out as an APK, so updates follow the same route: Firebase
+/// Hosting serves the newest APK plus a tiny `update.json`. No API token, no
+/// rate limit worth worrying about at this size, and it keeps working whatever
+/// the state of the source repository.
 ///
 /// Nothing here is required for the app to work: any failure (offline, private
 /// repo, no releases yet) returns null and the person simply keeps using the
@@ -40,8 +40,7 @@ class UpdateInfo {
 class Updates {
   Updates._();
 
-  static const String feed =
-      'https://github.com/LegbaaAbderrahmane/sabikou/releases/latest/download/update.json';
+  static const String feed = 'https://sabikou-app.web.app/update.json';
 
   static Future<UpdateInfo?> check() async {
     try {
