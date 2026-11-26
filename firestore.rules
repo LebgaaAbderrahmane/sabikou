@@ -25,6 +25,14 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function addedOnlySelf(before, after) {
+      return after.toSet().difference(before.toSet()).hasOnly([request.auth.uid]);
+    }
+
+    function removedOnlySelf(before, after) {
+      return before.toSet().difference(after.toSet()).hasOnly([request.auth.uid]);
+    }
+
     // A person's own identity and private check-ins. Nobody else can read a
     // date, a habit or a timestamp from here — cross-member data is only ever
     // exposed through the aggregated score documents below.
@@ -44,14 +52,13 @@ service cloud.firestore {
         && request.resource.data.memberIds == [request.auth.uid]
         && request.resource.data.createdBy == request.auth.uid;
 
-      // Any member may add or remove members; only an admin may change
-      // anything else (name, schedule, habit configuration, join code).
+      // An admin may change the group's configuration; anyone may change
+      // membership, but only with respect to themselves: join (add my uid in
+      // the same batch that creates my member row) or leave (remove my uid and
+      // my member row). Removal of other people and promotion go through the
+      // admin clause.
       allow update: if signedIn() && (
         (
-          isMember(gid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
-        )
-        || (
           isAdmin(gid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name',
@@ -65,14 +72,13 @@ service cloud.firestore {
           ])
         )
         || (
-          // Joining: a non-member may add exactly themselves and change
-          // nothing else, in the same batch that creates their member doc.
-          signedIn()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
-          && request.resource.data.memberIds.hasAll(resource.data.memberIds)
-          && request.resource.data.memberIds.toSet()
-               .difference(resource.data.memberIds.toSet())
-               .hasOnly([request.auth.uid])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          && addedOnlySelf(resource.data.memberIds, request.resource.data.memberIds)
+          && removedOnlySelf(resource.data.memberIds, request.resource.data.memberIds)
+          && (
+            isMember(gid)
+            || getAfter(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data != null
+          )
         )
       );
 
@@ -82,7 +88,14 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow read: if isMember(gid) || isSelf(uid);
-        allow create, update: if isSelf(uid) && isMember(gid);
+
+        // Creating your own membership is how joining works: the group
+        // document and this row are written in one batch, so neither can rely
+        // on the other already existing.
+        allow create: if isSelf(uid);
+
+        // Your own row (name/avatar snapshot) or an admin promoting someone.
+        allow update: if (isSelf(uid) && isMember(gid)) || isAdmin(gid);
         allow delete: if isSelf(uid) || isAdmin(gid);
       }
 

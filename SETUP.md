@@ -84,3 +84,17 @@ Stay on Spark. The pilot uses a small fraction of the free tier. The only
 realistic way to leave it is a bug that loops writes, and the tracker is
 idempotent by design, so a loop would show up as a flat line in the usage
 chart rather than a bill. If you ever move to Blaze, set a budget alert first.
+
+## 7. Verifying the security rules
+
+24 checks cover create, join, leave, admin hand-off, cross-member reads and
+score forgery. They run against the real `firestore.rules` in the emulator:
+
+```bash
+cd test/rules && npm install && cd ../..
+PATH=/path/to/jdk21/bin:$PATH firebase emulators:start --only firestore --project sabikou-app &
+cd test/rules && npm test
+```
+
+The emulator needs Java 21; the project itself only needs Java 17 for the
+Android build.

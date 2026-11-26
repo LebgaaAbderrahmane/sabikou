@@ -1,0 +1,12 @@
+{
+  "name": "sabikou-rules-tests",
+  "private": true,
+  "description": "Firestore security-rule checks, run against the local emulator.",
+  "scripts": {
+    "test": "node rules.test.js"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0"
+  }
+}

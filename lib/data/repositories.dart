@@ -127,33 +127,36 @@ class UserRepository {
         .where('memberIds', arrayContains: uid)
         .get();
 
-    for (var i = 0; i < groups.docs.length; i += 400) {
-      final slice = groups.docs.skip(i).take(400);
-      final batch = _db.batch();
-      for (final group in slice) {
-        batch.delete(group.reference.collection(Paths.members).doc(uid));
-        batch.update(group.reference, {
-          'memberIds': FieldValue.arrayRemove([uid]),
-        });
-      }
-      await batch.commit();
-    }
-
+    final groupsRepo = GroupRepository(_db);
     for (final group in groups.docs) {
       final memberIds =
           (group.data()['memberIds'] as List?)?.whereType<String>().toList() ??
           const <String>[];
+      final membersSnap = await group.reference
+          .collection(Paths.members)
+          .get();
+      final others = membersSnap.docs.where((doc) => doc.id != uid).toList();
+      var wasAdmin = false;
+      for (final doc in membersSnap.docs) {
+        if (doc.id == uid && doc.data()['role'] == 'admin') wasAdmin = true;
+      }
+
+      final batch = _db.batch();
       if (memberIds.length <= 1) {
         final code = group.data()['code'] as String? ?? '';
-        final batch = _db.batch();
         if (code.isNotEmpty) {
           batch.delete(_db.collection(Paths.groupCodes).doc(code));
         }
         batch.delete(group.reference);
-        await batch.commit();
       } else {
-        await GroupRepository(_db).promoteIfAdminLeft(group.id, uid);
+        final promote = groupsRepo.nextAdminFor(others, wasAdmin);
+        if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+        batch.update(group.reference, {
+          'memberIds': FieldValue.arrayRemove([uid]),
+        });
       }
+      batch.delete(group.reference.collection(Paths.members).doc(uid));
+      await batch.commit();
     }
 
     while (true) {
@@ -369,71 +372,82 @@ class GroupRepository {
     return groupId;
   }
 
+  /// Leaving has to promote the next admin *before* the departing member is
+  /// removed: rules evaluate the whole batch against the previous state, so
+  /// this is the only moment the leaver is still allowed to do it.
   Future<void> leave({required String uid, required String groupId}) async {
-    final groupSnap = await _groups.doc(groupId).get();
+    final groupRef = _groups.doc(groupId);
+    final groupSnap = await groupRef.get();
     final data = groupSnap.data() ?? const <String, dynamic>{};
     final memberIds = (data['memberIds'] as List?)?.whereType<String>().toList()
         ?? const <String>[];
     final code = data['code'] as String? ?? '';
+
+    final membersSnap = await groupRef.collection(Paths.members).get();
+    final others = membersSnap.docs.where((doc) => doc.id != uid).toList();
+    var wasAdmin = false;
+    for (final doc in membersSnap.docs) {
+      if (doc.id == uid && doc.data()['role'] == 'admin') wasAdmin = true;
+    }
     final remaining = memberIds.where((id) => id != uid).toList();
 
     final batch = _db.batch();
-    batch.delete(_groups.doc(groupId).collection(Paths.members).doc(uid));
-    batch.update(_groups.doc(groupId), {
-      'memberIds': FieldValue.arrayRemove([uid]),
-    });
+    if (remaining.isEmpty) {
+      // Nobody left: do not leave an orphaned group nobody can manage again.
+      if (code.isNotEmpty) {
+        batch.delete(_db.collection(Paths.groupCodes).doc(code));
+      }
+      batch.delete(groupRef);
+    } else {
+      final promote = nextAdminFor(others, wasAdmin);
+      if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+      batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
+    }
+    batch.delete(groupRef.collection(Paths.members).doc(uid));
     batch.set(
       _db.collection(Paths.users).doc(uid),
       {'joinedAt.$groupId': FieldValue.delete()},
       SetOptions(merge: true),
     );
-    if (remaining.isEmpty) {
-      // Nobody left: do not leave an orphaned group nobody can ever join or
-      // manage again.
-      if (code.isNotEmpty) {
-        batch.delete(_db.collection(Paths.groupCodes).doc(code));
-      }
-      batch.delete(_groups.doc(groupId));
-    }
     await batch.commit();
-
-    if (remaining.isNotEmpty) {
-      await promoteIfAdminLeft(groupId, uid);
-    }
   }
 
   Future<void> removeMember({
     required String groupId,
     required String uid,
   }) async {
+    final groupRef = _groups.doc(groupId);
+    final membersSnap = await groupRef.collection(Paths.members).get();
+    final others = membersSnap.docs.where((doc) => doc.id != uid).toList();
+
+    var targetWasAdmin = false;
+    for (final doc in membersSnap.docs) {
+      if (doc.id == uid && doc.data()['role'] == 'admin') targetWasAdmin = true;
+    }
+
     final batch = _db.batch();
-    batch.delete(_groups.doc(groupId).collection(Paths.members).doc(uid));
-    batch.update(_groups.doc(groupId), {
-      'memberIds': FieldValue.arrayRemove([uid]),
-    });
+    final promote = nextAdminFor(others, targetWasAdmin);
+    if (promote != null) batch.update(promote.reference, {'role': 'admin'});
+    batch.delete(groupRef.collection(Paths.members).doc(uid));
+    batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
     await batch.commit();
-    await promoteIfAdminLeft(groupId, uid);
   }
 
-  /// A group must never be left without an admin, or nobody can manage its
-  /// habits, settings or join code again. The longest-standing member takes
-  /// over.
-  Future<void> promoteIfAdminLeft(String groupId, String departingUid) async {
-    final snap = await _groups.doc(groupId).collection(Paths.members).get();
-    final remaining = snap.docs.where((doc) => doc.id != departingUid).toList();
-    if (remaining.isEmpty) return;
-    if (remaining.any((doc) => doc.data()['role'] == 'admin')) return;
-
-    remaining.sort((a, b) {
-      final left = a.data()['joinedDate'] as String? ?? '';
-      final right = b.data()['joinedDate'] as String? ?? '';
-      return left.compareTo(right);
-    });
-    await _groups
-        .doc(groupId)
-        .collection(Paths.members)
-        .doc(remaining.first.id)
-        .update({'role': 'admin'});
+  /// The longest-standing remaining member, or null when a group still has an
+  /// admin and nothing needs to change.
+  DocumentReference<Map<String, dynamic>>? nextAdminFor(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> others,
+    bool departingWasAdmin,
+  ) {
+    if (!departingWasAdmin || others.isEmpty) return null;
+    if (others.any((doc) => doc.data()['role'] == 'admin')) return null;
+    final sorted = [...others]
+      ..sort((a, b) {
+        final left = a.data()['joinedDate'] as String? ?? '';
+        final right = b.data()['joinedDate'] as String? ?? '';
+        return left.compareTo(right);
+      });
+    return sorted.first.reference;
   }
 
   Future<void> updateSettings(
