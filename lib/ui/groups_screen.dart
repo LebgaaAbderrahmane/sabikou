@@ -68,16 +68,16 @@ class GroupsScreen extends ConsumerWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: () =>
                             _open(context, const JoinGroupScreen()),
-                        icon: const Icon(Icons.login_rounded, size: 18),
+                        icon: const Icon(Icons.group_add_rounded, size: 18),
                         label: const Text(S.joinGroup),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: FilledButton.icon(
+                      child: OutlinedButton.icon(
                         onPressed: () =>
                             _open(context, const CreateGroupScreen()),
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -148,7 +148,14 @@ class _GroupCard extends StatelessWidget {
         : weekMaxFor(group.habits.values, weekStart, joinedDay);
     final ratio = max == 0 ? 0.0 : score.total / max;
 
-    return Card(
+    return Semantics(
+      container: true,
+      button: true,
+      excludeSemantics: true,
+      label:
+          '${group.name}، ${S.membersLabel(group.memberIds.length)}، '
+          '${score.total} ${S.ofMax} $max ${S.pointsUnit}',
+      child: Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -168,12 +175,12 @@ class _GroupCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${group.memberIds.length} ${S.members}',
+                    S.membersLabel(group.memberIds.length),
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                   const SizedBox(width: 4),
                   Icon(
-                    Icons.chevron_left_rounded,
+                    Icons.chevron_right_rounded,
                     size: 20,
                     color: scheme.onSurface.withValues(alpha: 0.35),
                   ),
@@ -197,13 +204,13 @@ class _GroupCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
                     child: Text(
-                      '${S.pointsUnit} · ${S.ofMax} $max',
+                      '${S.ofMax} $max ${S.pointsUnit}',
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ),
                   const Spacer(),
                   Text(
-                    Dates.short(weekStart),
+                    '${S.weekOf} ${Dates.short(weekStart)}',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ],
@@ -221,6 +228,7 @@ class _GroupCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

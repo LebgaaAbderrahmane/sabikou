@@ -5,8 +5,10 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../data/providers.dart';
 import '../domain/catalog.dart';
+import '../domain/entities.dart';
 import '../domain/habit.dart';
 import 'group_screen.dart';
+import 'habit_editor_sheet.dart';
 import 'widgets.dart';
 
 class CreateGroupScreen extends ConsumerStatefulWidget {
@@ -18,7 +20,6 @@ class CreateGroupScreen extends ConsumerStatefulWidget {
 
 class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   final TextEditingController _name = TextEditingController();
-  final TextEditingController _custom = TextEditingController();
   final Set<String> _selected = {...catalog.map((h) => h.key)};
   final List<HabitConfig> _customHabits = [];
   int _weekStart = DateTime.saturday;
@@ -28,29 +29,20 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   @override
   void dispose() {
     _name.dispose();
-    _custom.dispose();
     super.dispose();
   }
 
-  void _addCustom() {
-    final text = _custom.text.trim();
-    if (text.isEmpty) return;
-    if (_customHabits.length >= 8) {
+  Future<void> _addCustomHabit() async {
+    if (_customHabits.length >= Group.maxCustomHabits) {
       showSnack(context, S.customLimit);
       return;
     }
-    setState(() {
-      _customHabits.add(
-        HabitConfig(
-          key: 'c_${DateTime.now().microsecondsSinceEpoch}',
-          nameAr: text,
-          slot: DaySlot.anytime,
-          order: 100 + _customHabits.length,
-          isCustom: true,
-        ),
-      );
-      _custom.clear();
-    });
+    final habit = await showHabitEditor(
+      context,
+      customCount: _customHabits.length,
+    );
+    if (habit == null || !mounted) return;
+    setState(() => _customHabits.add(habit));
   }
 
   Future<void> _create() async {
@@ -69,7 +61,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
       ..._customHabits,
     ];
     if (habits.isEmpty) {
-      setState(() => _error = S.noHabits);
+      showSnack(context, S.noHabits);
       return;
     }
 
@@ -99,7 +91,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         ),
       );
     } catch (_) {
-      if (mounted) setState(() => _error = S.errorGeneric);
+      if (mounted) showSnack(context, S.errorGeneric);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,114 +102,140 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text(S.newGroup)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      body: Column(
         children: [
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.sentences,
-            maxLength: 40,
-            decoration: InputDecoration(
-              labelText: S.groupName,
-              hintText: S.groupNameHint,
-              counterText: '',
-              errorText: _error,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(S.weekStart, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            initialValue: _weekStart,
-            items: [
-              for (var day = 1; day <= 7; day++)
-                DropdownMenuItem(
-                  value: day,
-                  child: Text(Dates.weekdayName(day)),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _weekStart = value);
-            },
-          ),
-          SectionLabel(S.habitsTitle),
-          Text(
-            S.habitsSub,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: Column(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                for (final habit in catalog)
-                  CheckboxListTile(
-                    value: _selected.contains(habit.key),
-                    onChanged: (value) => setState(() {
-                      if (value == true) {
-                        _selected.add(habit.key);
-                      } else {
-                        _selected.remove(habit.key);
-                      }
-                    }),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: Text(habit.nameAr),
+                TextField(
+                  controller: _name,
+                  textCapitalization: TextCapitalization.sentences,
+                  maxLength: 40,
+                  decoration: InputDecoration(
+                    labelText: S.groupName,
+                    hintText: S.groupNameHint,
+                    counterText: '',
+                    errorText: _error,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  S.weekStart,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int>(
+                  initialValue: _weekStart,
+                  items: [
+                    for (var day = 1; day <= 7; day++)
+                      DropdownMenuItem(
+                        value: day,
+                        child: Text(Dates.weekdayName(day)),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _weekStart = value);
+                  },
+                ),
+                SectionLabel(S.habitsTitle),
+                Text(S.habitsSub, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 10),
+                Card(
+                  child: Column(
+                    children: [
+                      for (final habit in catalog)
+                        CheckboxListTile(
+                          value: _selected.contains(habit.key),
+                          onChanged: (value) => setState(() {
+                            if (value == true) {
+                              _selected.add(habit.key);
+                            } else {
+                              _selected.remove(habit.key);
+                            }
+                          }),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(habit.nameAr),
+                          subtitle: Text(
+                            '${S.slotLabels[habit.slot.name]} · ${habit.frequencyLabel}',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.edit_note_rounded,
+                      color: scheme.primary,
+                    ),
+                    title: const Text(S.newCustomHabit),
                     subtitle: Text(
-                      '${S.slotLabels[habit.slot.name]} · ${habit.frequencyLabel}',
+                      S.customHabitHint,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
+                    trailing: const Icon(Icons.add_rounded, size: 18),
+                    onTap: _addCustomHabit,
                   ),
+                ),
+                for (final habit in _customHabits) ...[
+                  const SizedBox(height: 10),
+                  Card(
+                    child: ListTile(
+                      title: Text(habit.nameAr),
+                      subtitle: Text(
+                        [
+                          habit.frequencyLabel,
+                          habit.slotLabel,
+                          if (habit.note.isNotEmpty) habit.note,
+                        ].join(' · '),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                      leading: Icon(
+                        Icons.person_outline_rounded,
+                        color: scheme.primary,
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () =>
+                            setState(() => _customHabits.remove(habit)),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _custom,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: S.customHabitHint,
-                  ),
-                  onSubmitted: (_) => _addCustom(),
+          // Sticky: creating a group is a long form, and the action should
+          // never require scrolling past twelve checkboxes to find.
+          Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).scaffoldBackgroundColor,
+              border: Border(
+                top: BorderSide(
+                  color: scheme.outline.withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(width: 10),
-              IconButton.filled(
-                onPressed: _addCustom,
-                icon: const Icon(Icons.add_rounded),
-                tooltip: S.addCustomHabit,
-              ),
-            ],
-          ),
-          if (_customHabits.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            for (final habit in _customHabits)
-              Card(
-                child: ListTile(
-                  title: Text(habit.nameAr),
-                  leading: Icon(
-                    Icons.person_outline_rounded,
-                    color: scheme.primary,
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () =>
-                        setState(() => _customHabits.remove(habit)),
-                  ),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _busy ? null : _create,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text('${S.create} · ${_selected.length + _customHabits.length}'),
                 ),
               ),
-          ],
-          const SizedBox(height: 28),
-          FilledButton(
-            onPressed: _busy ? null : _create,
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(S.create),
+            ),
           ),
         ],
       ),

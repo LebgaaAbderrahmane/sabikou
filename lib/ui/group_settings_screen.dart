@@ -10,6 +10,7 @@ import '../data/providers.dart';
 import '../domain/catalog.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
+import 'habit_editor_sheet.dart';
 import 'widgets.dart';
 
 class GroupSettingsScreen extends ConsumerStatefulWidget {
@@ -97,12 +98,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
   }
 
   Future<void> _editHabit(Group group, HabitConfig habit) async {
-    final updated = await showModalBottomSheet<HabitConfig>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _HabitEditor(habit: habit),
-    );
+    final updated = await showHabitEditor(context, initial: habit);
     if (updated == null) return;
     await ref.read(groupRepositoryProvider).saveHabit(group.id, updated);
   }
@@ -113,17 +109,31 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
       showSnack(context, S.habitLimit);
       return;
     }
-    final added = await showModalBottomSheet<HabitConfig>(
+    final picked = await showModalBottomSheet<HabitConfig>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _AddHabitSheet(
-        existing: group.liveHabits.map((h) => h.key).toSet(),
-        customCount: group.customHabitCount,
-      ),
+      builder: (_) =>
+          _AddHabitSheet(existing: live.map((h) => h.key).toSet()),
     );
-    if (added == null) return;
-    await ref.read(groupRepositoryProvider).saveHabit(group.id, added);
+    if (picked == null) return;
+    if (!mounted) return;
+
+    if (picked.key == _AddHabitSheet.customMarker) {
+      if (group.customHabitCount >= Group.maxCustomHabits) {
+        showSnack(context, S.customLimit);
+        return;
+      }
+      final created = await showHabitEditor(
+        context,
+        customCount: group.customHabitCount,
+      );
+      if (created == null) return;
+      await ref.read(groupRepositoryProvider).saveHabit(group.id, created);
+      return;
+    }
+
+    await ref.read(groupRepositoryProvider).saveHabit(group.id, picked);
   }
 
   Future<void> _removeHabit(Group group, HabitConfig habit) async {
@@ -398,200 +408,52 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
   }
 }
 
-class _HabitEditor extends StatefulWidget {
-  const _HabitEditor({required this.habit});
+class _AddHabitSheet extends StatelessWidget {
+  const _AddHabitSheet({required this.existing});
 
-  final HabitConfig habit;
-
-  @override
-  State<_HabitEditor> createState() => _HabitEditorState();
-}
-
-class _HabitEditorState extends State<_HabitEditor> {
-  late final TextEditingController _name = TextEditingController(
-    text: widget.habit.nameAr,
-  );
-  late HabitFrequency _frequency = widget.habit.frequency;
-  late final Set<int> _weekdays = {...widget.habit.weekdays};
-  late DaySlot _slot = widget.habit.slot;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          Text(S.edit, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: S.habitName),
-          ),
-          const SizedBox(height: 18),
-          Text(S.frequency, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 8),
-          SegmentedButton<HabitFrequency>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: HabitFrequency.daily, label: Text(S.daily)),
-              ButtonSegment(
-                value: HabitFrequency.weekdays,
-                label: Text(S.onDays),
-              ),
-              ButtonSegment(
-                value: HabitFrequency.weekly,
-                label: Text(S.weekly),
-              ),
-            ],
-            selected: {_frequency},
-            onSelectionChanged: (value) =>
-                setState(() => _frequency = value.first),
-          ),
-          if (_frequency == HabitFrequency.weekdays) ...[
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var day = 1; day <= 7; day++)
-                  FilterChip(
-                    label: Text(Dates.weekdayName(day)),
-                    selected: _weekdays.contains(day),
-                    onSelected: (value) => setState(() {
-                      if (value) {
-                        _weekdays.add(day);
-                      } else {
-                        _weekdays.remove(day);
-                      }
-                    }),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 18),
-          DropdownButtonFormField<DaySlot>(
-            initialValue: _slot,
-            decoration: const InputDecoration(labelText: S.timeOfDay),
-            items: [
-              for (final slot in DaySlot.values)
-                DropdownMenuItem(
-                  value: slot,
-                  child: Text(S.slotLabels[slot.name] ?? ''),
-                ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _slot = value);
-            },
-          ),
-          const SizedBox(height: 22),
-          FilledButton(
-            onPressed: () {
-              final name = _name.text.trim();
-              if (name.isEmpty) return;
-              Navigator.pop(
-                context,
-                widget.habit.copyWith(
-                  nameAr: name,
-                  frequency: _frequency,
-                  weekdays: _weekdays,
-                  slot: _slot,
-                ),
-              );
-            },
-            child: const Text(S.save),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddHabitSheet extends StatefulWidget {
-  const _AddHabitSheet({required this.existing, required this.customCount});
+  /// Returned when the admin chooses to build a habit from scratch, instead of
+  /// picking one from the catalog.
+  static const customMarker = '__custom__';
 
   final Set<String> existing;
-  final int customCount;
-
-  @override
-  State<_AddHabitSheet> createState() => _AddHabitSheetState();
-}
-
-class _AddHabitSheetState extends State<_AddHabitSheet> {
-  final TextEditingController _custom = TextEditingController();
-
-  @override
-  void dispose() {
-    _custom.dispose();
-    super.dispose();
-  }
-
-  void _addCustom() {
-    final text = _custom.text.trim();
-    if (text.isEmpty) return;
-    if (widget.customCount >= Group.maxCustomHabits) return;
-    Navigator.pop(
-      context,
-      HabitConfig(
-        key: 'c_${DateTime.now().microsecondsSinceEpoch}',
-        nameAr: text,
-        isCustom: true,
-        order: 100 + widget.customCount,
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final available = catalog
-        .where((habit) => !widget.existing.contains(habit.key))
+        .where((habit) => !existing.contains(habit.key))
         .toList();
+
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
       child: ListView(
         shrinkWrap: true,
         children: [
           Text(S.add, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _custom,
-                  decoration: const InputDecoration(hintText: S.customHabitHint),
-                  onSubmitted: (_) => _addCustom(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton.filled(
-                onPressed: _addCustom,
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
           const SizedBox(height: 10),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.edit_note_rounded, color: scheme.primary),
+              title: const Text(S.newCustomHabit),
+              subtitle: Text(
+                S.newCustomHabitSub,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+              onTap: () {
+                Navigator.pop(
+                  context,
+                  const HabitConfig(key: customMarker, nameAr: ''),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
           for (final habit in available)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(habit.nameAr),
               subtitle: Text(
-                '${habit.frequencyLabel} · ${S.slotLabels[habit.slot.name]}',
+                '${habit.frequencyLabel} \u00b7 ${S.slotLabels[habit.slot.name]}',
                 style: Theme.of(context).textTheme.labelSmall,
               ),
               trailing: const Icon(Icons.add_rounded, size: 18),

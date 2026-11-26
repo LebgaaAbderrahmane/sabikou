@@ -132,7 +132,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       try {
         await FirebaseAuth.instance.currentUser?.delete();
       } catch (_) {
-        // The data is already gone; a stale auth record is harmless.
+        // Linked accounts may demand a recent sign-in. The data is already
+        // gone, so sign out instead: the next launch creates a fresh
+        // anonymous account rather than leaving a profile-less session.
+        await FirebaseAuth.instance.signOut();
       }
       await Reminders.cancel();
     } catch (_) {
@@ -316,7 +319,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           onPressed: _busy || !AppConfig.googleLinkEnabled
                               ? null
                               : _linkGoogle,
-                          icon: const Icon(Icons.login_rounded, size: 18),
+                          icon: const Icon(Icons.link_rounded, size: 18),
                           label: const Text(S.googleLinkBtn),
                         ),
                         if (!AppConfig.googleLinkEnabled)

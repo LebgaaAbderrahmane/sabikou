@@ -304,6 +304,13 @@ class HabitTile extends StatelessWidget {
                               : scheme.onSurface.withValues(alpha: 0.9),
                         ),
                       ),
+                      if (habit.note.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          habit.note,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
                       if (habit.frequency == HabitFrequency.weekdays &&
                           habit.weekdays.isNotEmpty) ...[
                         const SizedBox(height: 3),

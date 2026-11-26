@@ -221,7 +221,6 @@ class _ProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final ratio = total == 0 ? 0.0 : completed / total;
     return Card(
       child: Padding(
@@ -231,7 +230,7 @@ class _ProgressCard extends StatelessWidget {
             ProgressRing(
               value: ratio,
               centerTop: '$completed',
-              centerBottom: '/$total',
+              centerBottom: '${S.ofMax} $total',
               size: 104,
             ),
             const SizedBox(width: 22),
@@ -248,8 +247,8 @@ class _ProgressCard extends StatelessWidget {
                     '${S.weekPointsLabel}: $weekPoints ${S.pointsUnit}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 6),
-                  if (allDone)
+                  if (allDone) ...[
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         const Icon(
@@ -269,14 +268,8 @@ class _ProgressCard extends StatelessWidget {
                           ),
                         ),
                       ],
-                    )
-                  else
-                    Text(
-                      '$completed ${S.ofMax} $total',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurface.withValues(alpha: 0.5),
-                      ),
                     ),
+                  ],
                 ],
               ),
             ),

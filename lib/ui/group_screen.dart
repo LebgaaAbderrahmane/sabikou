@@ -220,7 +220,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
     );
   }
 
-  String memberCountLabel(int count) => '$count ${S.members}';
+  String memberCountLabel(int count) => S.membersLabel(count);
 }
 
 class _WeekBar extends StatelessWidget {
@@ -246,7 +246,7 @@ class _WeekBar extends StatelessWidget {
           children: [
             IconButton(
               onPressed: onOlder,
-              icon: const Icon(Icons.chevron_right_rounded),
+              icon: const Icon(Icons.chevron_left_rounded),
               tooltip: S.lastWeek,
             ),
             Expanded(
@@ -269,7 +269,7 @@ class _WeekBar extends StatelessWidget {
             ),
             IconButton(
               onPressed: offset == 0 ? null : onNewer,
-              icon: const Icon(Icons.chevron_left_rounded),
+              icon: const Icon(Icons.chevron_right_rounded),
               tooltip: S.thisWeek,
             ),
           ],

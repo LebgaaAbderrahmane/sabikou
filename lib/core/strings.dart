@@ -16,6 +16,7 @@ class S {
   static const createGroup = 'أنشئ مجموعتي';
   static const joinGroup = 'انضم لمجموعة';
   static const continueBtn = 'متابعة';
+  static const orLabel = 'أو';
   static const nameTooShort = 'الاسم قصير جداً';
   static const nameTooLong = 'الاسم طويل جداً (30 حرفاً كحد أقصى)';
 
@@ -98,6 +99,13 @@ class S {
 
   // Habits editing
   static const habitName = 'اسم العادة';
+  static const habitNote = 'تفاصيل (اختياري)';
+  static const habitNoteHint = 'مثال: صفحة واحدة بعد الفجر';
+  static const newHabit = 'عادة جديدة';
+  static const newCustomHabit = 'عادة خاصة';
+  static const newCustomHabitSub = 'الاسم، التفاصيل، التكرار ووقت اليوم';
+  static const pickOneDay = 'اختر يوماً واحداً على الأقل';
+  static const weeklyHint = 'تُحتسب مرة واحدة في الأسبوع، ويظهر زرّها حتى تُنجز.';
   static const frequency = 'التكرار';
   static const daily = 'يومي';
   static const weekly = 'أسبوعي';
@@ -132,6 +140,15 @@ class S {
   static const reminderDenied =
       'لم يُمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الهاتف.';
   static const groupsCount = 'مجموعات';
+
+  /// Arabic counts do not pluralise like English: 1 is "عضو واحد", 2 is
+  /// "عضوان", 3–10 take the plural, 11+ the singular accusative.
+  static String membersLabel(int count) {
+    if (count == 1) return 'عضو واحد';
+    if (count == 2) return 'عضوان';
+    if (count <= 10) return '$count أعضاء';
+    return '$count عضواً';
+  }
   static const anonymousNote =
       'حسابك محفوظ على هذا الجهاز. لا تحذف التطبيق قبل ربط الحساب.';
   static const deleteAccount = 'حذف حسابي';

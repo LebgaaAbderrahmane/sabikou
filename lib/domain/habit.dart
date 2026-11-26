@@ -16,6 +16,7 @@ class HabitConfig {
   const HabitConfig({
     required this.key,
     required this.nameAr,
+    this.note = '',
     this.frequency = HabitFrequency.daily,
     this.weekdays = const <int>{},
     this.slot = DaySlot.anytime,
@@ -27,6 +28,10 @@ class HabitConfig {
 
   final String key;
   final String nameAr;
+
+  /// Optional detail the group wrote for itself, e.g. "صفحة واحدة بعد الفجر".
+  /// Shown to the group's members, never used in scoring.
+  final String note;
   final HabitFrequency frequency;
 
   /// 1 = Monday … 7 = Sunday. Only meaningful for [HabitFrequency.weekdays].
@@ -71,6 +76,7 @@ class HabitConfig {
 
   HabitConfig copyWith({
     String? nameAr,
+    String? note,
     HabitFrequency? frequency,
     Set<int>? weekdays,
     DaySlot? slot,
@@ -81,6 +87,7 @@ class HabitConfig {
     return HabitConfig(
       key: key,
       nameAr: nameAr ?? this.nameAr,
+      note: note ?? this.note,
       frequency: frequency ?? this.frequency,
       weekdays: weekdays ?? this.weekdays,
       slot: slot ?? this.slot,
@@ -94,6 +101,7 @@ class HabitConfig {
   Map<String, dynamic> toMap() => {
     'key': key,
     'nameAr': nameAr,
+    'note': note,
     'frequency': frequency.name,
     'weekdays': (weekdays.toList()..sort()),
     'slot': slot.name,
@@ -113,6 +121,7 @@ class HabitConfig {
     return HabitConfig(
       key: map['key'] as String? ?? key,
       nameAr: map['nameAr'] as String? ?? '',
+      note: map['note'] as String? ?? '',
       frequency: HabitFrequency.values.firstWhere(
         (f) => f.name == map['frequency'],
         orElse: () => HabitFrequency.daily,
