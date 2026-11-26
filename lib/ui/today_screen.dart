@@ -22,6 +22,29 @@ class TodayScreen extends ConsumerStatefulWidget {
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   bool _yesterday = false;
 
+  /// Scores are mirrored by the client, so a change in how they are computed
+  /// (or the maximum being week-wide instead of join-clamped) leaves existing
+  /// documents stale until the next tick. Rewriting them once per launch keeps
+  /// the board correct without waiting for a tick.
+  bool _reconciled = false;
+
+  void _reconcileOnce(TodayView view) {
+    if (_reconciled || view.groups.isEmpty) return;
+    _reconciled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final uid = ref.read(uidProvider);
+      if (uid == null) return;
+      await ref
+          .read(trackerProvider)
+          .sync(
+            uid: uid,
+            groups: view.groups,
+            window: view.window,
+            profile: view.profile,
+          );
+    });
+  }
+
   Future<void> _toggle(TodayView view, int day, String key, bool on) async {
     final uid = ref.read(uidProvider);
     if (uid == null) return;
@@ -68,6 +91,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Widget _buildBody(TodayView view) {
+    _reconcileOnce(view);
     final day = view.day - (_yesterday ? 1 : 0);
     final merged = mergeHabits(
       habitsByGroup: {for (final group in view.groups) group.id: group.habitList},
