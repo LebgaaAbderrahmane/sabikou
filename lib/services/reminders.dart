@@ -148,6 +148,89 @@ class Reminders {
     }
   }
 
+  static const NotificationDetails _habitDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'habit_reminders',
+      'تذكير العادات',
+      channelDescription: 'تنبيه العادات التي وضع لها المشرف وقتاً',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+    ),
+  );
+
+  static final Set<int> _habitIds = <int>{};
+
+  /// Group-level habit reminders: the admin sets one time and message per habit,
+  /// and every member's phone schedules it locally. Re-armed on each launch, so
+  /// a change reaches the group the next time each person opens the app.
+  static Future<void> syncHabitReminders(
+    List<
+      ({
+        int id,
+        String title,
+        String body,
+        int minutes,
+        bool daily,
+        List<DateTime> times,
+      })
+    >
+    items,
+  ) async {
+    if (!_ready) return;
+    for (final id in _habitIds) {
+      await _plugin.cancel(id: id);
+    }
+    _habitIds.clear();
+
+    final now = tz.TZDateTime.now(tz.local);
+    for (final item in items) {
+      if (item.daily) {
+        var when = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          now.day,
+          item.minutes ~/ 60,
+          item.minutes % 60,
+        );
+        if (!when.isAfter(now)) when = when.add(const Duration(days: 1));
+        try {
+          await _plugin.zonedSchedule(
+            id: item.id,
+            title: item.title,
+            body: item.body,
+            scheduledDate: when,
+            notificationDetails: _habitDetails,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            matchDateTimeComponents: DateTimeComponents.time,
+          );
+          _habitIds.add(item.id);
+        } catch (error) {
+          debugPrint('habit reminder failed: $error');
+        }
+        continue;
+      }
+
+      for (var i = 0; i < item.times.length; i++) {
+        final at = item.times[i];
+        final id = item.id + i * 100000;
+        try {
+          await _plugin.zonedSchedule(
+            id: id,
+            title: item.title,
+            body: item.body,
+            scheduledDate: tz.TZDateTime.from(at, tz.local),
+            notificationDetails: _habitDetails,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          );
+          _habitIds.add(id);
+        } catch (error) {
+          debugPrint('habit reminder failed: $error');
+        }
+      }
+    }
+  }
+
   static Future<void> cancel() async {
     if (!_ready) return;
     await _plugin.cancel(id: _reminderId);

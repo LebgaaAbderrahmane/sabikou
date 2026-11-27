@@ -49,10 +49,16 @@ Friends and family tick off daily Islamic habits and see a weekly ranking per gr
 
 **Non-goals (MVP)**
 
-- Religious rulings, hadith content, fatwas. *(Owner exception: the splash shows
-  Qur'an 83:26 as the product's epigraph. It is decorative, not explanatory: no
-  tafsir, no reward claims, and the script must be checked against a mushaf
-  before release.)*
+- Religious rulings, tafsir and fatwas. **Qur'an verses and hadith are now in
+  scope** as motivational content: the splash epigraph, and the reminder that a
+  group's admin attaches to a habit. Rules for that content:
+  - verses and hadith are quoted verbatim, with their reference (surah:ayah, or
+    collection and number) shown or recorded alongside;
+  - nothing is paraphrased, abridged or attributed without a source;
+  - the app motivates, it never rules: no fiqh, no obligation claims, no reward
+    promises beyond what the text itself says;
+  - every string is checked against a mushaf or a verified collection before a
+    release.
 - Public profiles, public leaderboards, strangers.
 - Email/phone/password signup, payments, ads.
 - Server-side logic, push notifications, chat, streaks, weighted points.

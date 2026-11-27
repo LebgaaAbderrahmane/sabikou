@@ -5,8 +5,9 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
-
 import '../domain/habit.dart';
+import '../domain/quotes.dart';
+import '../domain/reminder_plan.dart';
 import '../domain/scoring.dart';
 import '../services/reminders.dart';
 import 'challenge_card.dart';
@@ -45,7 +46,61 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             profile: view.profile,
           );
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _armChallenges(view));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _armReminders(view));
+  }
+
+  /// Notifications are scheduled on the phone, so each launch re-arms both the
+  /// challenges and the group's habit reminders.
+  Future<void> _armReminders(TodayView view) async {
+    await _armChallenges(view);
+    await _armHabitReminders(view);
+  }
+
+  Future<void> _armHabitReminders(TodayView view) async {
+    final items =
+        <
+          ({
+            int id,
+            String title,
+            String body,
+            int minutes,
+            bool daily,
+            List<DateTime> times,
+          })
+        >[];
+    var budget = 12;
+    final now = DateTime.now();
+
+    for (final group in view.groups) {
+      for (final habit in group.habits.values) {
+        if (budget <= 0) break;
+        final minutes = habit.remindMinutes;
+        if (minutes == null) continue;
+        final daily = habit.frequency == HabitFrequency.daily;
+        final times = daily
+            ? const <DateTime>[]
+            : nextHabitReminders(
+                minutes: minutes,
+                weekdays: habit.weekdays,
+                daily: false,
+                now: now,
+              );
+        if (!daily && times.isEmpty) continue;
+        items.add((
+          id: 20000 + ((group.id + habit.key).hashCode.abs() % 60000),
+          title: habit.nameAr,
+          body: reminderBody(
+            habit: habit,
+            quote: quoteById(habit.remindQuoteId),
+          ),
+          minutes: minutes,
+          daily: daily,
+          times: times,
+        ));
+        budget--;
+      }
+    }
+    await Reminders.syncHabitReminders(items);
   }
 
   /// Challenges are notified from the phone, so each launch re-arms the next

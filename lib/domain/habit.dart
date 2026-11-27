@@ -24,6 +24,9 @@ class HabitConfig {
     this.activeTo,
     this.order = 0,
     this.isCustom = false,
+    this.remindMinutes,
+    this.remindMessage = '',
+    this.remindQuoteId = '',
   });
 
   final String key;
@@ -43,6 +46,18 @@ class HabitConfig {
   final int? activeTo;
   final int order;
   final bool isCustom;
+
+  /// Group-level reminder: one setting, every member's phone notifies at the
+  /// same local time. Null means no reminder.
+  final int? remindMinutes;
+
+  /// Optional line the admin wrote; falls back to a generic nudge.
+  final String remindMessage;
+
+  /// Id from [reminderQuotes], or empty for none.
+  final String remindQuoteId;
+
+  bool get hasReminder => remindMinutes != null;
 
   bool get isRetired {
     final today = Dates.today();
@@ -83,6 +98,10 @@ class HabitConfig {
     int? activeFrom,
     int? activeTo,
     int? order,
+    int? remindMinutes,
+    bool clearReminder = false,
+    String? remindMessage,
+    String? remindQuoteId,
   }) {
     return HabitConfig(
       key: key,
@@ -95,6 +114,11 @@ class HabitConfig {
       activeTo: activeTo ?? this.activeTo,
       order: order ?? this.order,
       isCustom: isCustom,
+      remindMinutes: clearReminder
+          ? null
+          : (remindMinutes ?? this.remindMinutes),
+      remindMessage: remindMessage ?? this.remindMessage,
+      remindQuoteId: remindQuoteId ?? this.remindQuoteId,
     );
   }
 
@@ -109,6 +133,9 @@ class HabitConfig {
     'activeTo': activeTo == null ? null : Dates.iso(activeTo!),
     'order': order,
     'isCustom': isCustom,
+    'remindMinutes': remindMinutes,
+    'remindMessage': remindMessage,
+    'remindQuoteId': remindQuoteId,
   };
 
   factory HabitConfig.fromMap(String key, Map<String, dynamic> map) {
@@ -135,6 +162,9 @@ class HabitConfig {
       activeTo: Dates.parseIso(map['activeTo'] as String?),
       order: (map['order'] as num?)?.toInt() ?? 0,
       isCustom: map['isCustom'] as bool? ?? false,
+      remindMinutes: (map['remindMinutes'] as num?)?.toInt(),
+      remindMessage: map['remindMessage'] as String? ?? '',
+      remindQuoteId: map['remindQuoteId'] as String? ?? '',
     );
   }
 }

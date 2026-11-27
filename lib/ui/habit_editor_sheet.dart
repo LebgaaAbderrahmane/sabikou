@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/strings.dart';
 import '../domain/habit.dart';
+import '../domain/quotes.dart';
 
 /// Full editor for a habit: name, an optional detail line, how often it counts
 /// and when in the day it belongs.
@@ -44,11 +45,17 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
       widget.initial?.frequency ?? HabitFrequency.daily;
   late final Set<int> _weekdays = {...?widget.initial?.weekdays};
   late DaySlot _slot = widget.initial?.slot ?? DaySlot.anytime;
+  late int? _remindMinutes = widget.initial?.remindMinutes;
+  late final TextEditingController _message = TextEditingController(
+    text: widget.initial?.remindMessage ?? '',
+  );
+  late String _quoteId = widget.initial?.remindQuoteId ?? '';
 
   @override
   void dispose() {
     _name.dispose();
     _note.dispose();
+    _message.dispose();
     super.dispose();
   }
 
@@ -73,13 +80,36 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
         frequency: _frequency,
         weekdays: _weekdays,
         slot: _slot,
+        remindMinutes: _remindMinutes,
+        clearReminder: _remindMinutes == null,
+        remindMessage: _message.text.trim(),
+        remindQuoteId: _quoteId,
       ),
     );
+  }
+
+  String _clock(int minutes) {
+    final hour = minutes ~/ 60;
+    final minute = minutes % 60;
+    final suffix = hour < 12 ? 'ص' : 'م';
+    final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '$hour12:${minute.toString().padLeft(2, '0')} $suffix';
+  }
+
+  Future<void> _pickReminderTime() async {
+    final current = _remindMinutes ?? 8 * 60;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+    );
+    if (picked == null) return;
+    setState(() => _remindMinutes = picked.hour * 60 + picked.minute);
   }
 
   @override
   Widget build(BuildContext context) {
     final isNew = widget.initial == null;
+    final quote = quoteById(_quoteId);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -192,6 +222,81 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
               if (value != null) setState(() => _slot = value);
             },
           ),
+          const Divider(height: 32),
+          Text(
+            S.reminderSection,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(S.reminderEnable),
+            subtitle: Text(
+              S.reminderGroupNote,
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+            value: _remindMinutes != null,
+            onChanged: (value) => setState(
+              () => _remindMinutes = value ? (_remindMinutes ?? 8 * 60) : null,
+            ),
+          ),
+          if (_remindMinutes != null) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(S.reminderTime),
+              trailing: Text(
+                _clock(_remindMinutes!),
+                style: TextStyle(
+                  fontFamily: 'IBMPlexSansArabic',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              onTap: _pickReminderTime,
+            ),
+            TextField(
+              controller: _message,
+              maxLength: 120,
+              decoration: const InputDecoration(
+                labelText: S.reminderMessage,
+                hintText: S.reminderMessageHint,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _quoteId,
+              decoration: const InputDecoration(labelText: S.reminderQuote),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: '',
+                  child: Text(S.reminderQuoteNone),
+                ),
+                for (final item in reminderQuotes)
+                  DropdownMenuItem<String>(
+                    value: item.id,
+                    child: Text(item.source),
+                  ),
+              ],
+              onChanged: (value) => setState(() => _quoteId = value ?? ''),
+            ),
+            if (quote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  '«${quote.text}»',
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'AmiriQuran',
+                    fontSize: 15,
+                    height: 1.9,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
+          ],
           const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,

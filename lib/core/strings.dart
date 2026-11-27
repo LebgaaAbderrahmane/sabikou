@@ -111,6 +111,13 @@ class S {
   static const newCustomHabit = 'عادة خاصة';
   static const newCustomHabitSub = 'الاسم، التفاصيل، التكرار ووقت اليوم';
   static const pickOneDay = 'اختر يوماً واحداً على الأقل';
+  static const reminderSection = 'تذكير المجموعة';
+  static const reminderEnable = 'تذكير بهذه العادة';
+  static const reminderGroupNote = 'وقت ورسالة واحدة لكل أعضاء المجموعة';
+  static const reminderMessage = 'رسالة التذكير';
+  static const reminderMessageHint = 'مثال: لا تنسَ وردك اليوم';
+  static const reminderQuote = 'آية أو حديث (اختياري)';
+  static const reminderQuoteNone = 'بدون';
   static const weeklyHint = 'تُحتسب مرة واحدة في الأسبوع، ويظهر زرّها حتى تُنجز.';
   static const frequency = 'التكرار';
   static const daily = 'يومي';
