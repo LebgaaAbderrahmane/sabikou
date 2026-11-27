@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/dates.dart';
 import '../domain/challenge.dart';
+import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
 import '../domain/scoring.dart';
@@ -19,6 +20,8 @@ class Paths {
   static const scores = 'scores';
   static const groupCodes = 'groupCodes';
   static const challenges = 'challenges';
+  static const duty = 'duty';
+  static const calls = 'calls';
   static const entries = 'entries';
 }
 
@@ -97,6 +100,25 @@ class UserRepository {
       batch.set(
         group.reference.collection(Paths.members).doc(uid),
         {'displayName': displayName, 'avatar': avatar},
+        SetOptions(merge: true),
+      );
+    }
+    await batch.commit();
+  }
+
+  /// The number is optional, but once set every group the person belongs to can
+  /// see it, so the fan-out is the same one names use.
+  Future<void> savePhone(String uid, String phone) async {
+    final batch = _db.batch();
+    batch.set(doc(uid), {'phone': phone}, SetOptions(merge: true));
+    final groups = await _db
+        .collection(Paths.groups)
+        .where('memberIds', arrayContains: uid)
+        .get();
+    for (final group in groups.docs) {
+      batch.set(
+        group.reference.collection(Paths.members).doc(uid),
+        {'phone': phone},
         SetOptions(merge: true),
       );
     }
@@ -580,5 +602,50 @@ class ChallengeRepository {
       'count': count,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+}
+
+/// The nightly qiyam call roster: who calls, who stepped back, and who has been
+/// reached. The assignment itself is computed, so only the exceptions and the
+/// call log are stored.
+class DutyRepository {
+  DutyRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  DocumentReference<Map<String, dynamic>> _ref(String groupId, String date) =>
+      _db
+          .collection(Paths.groups)
+          .doc(groupId)
+          .collection(Paths.duty)
+          .doc(date);
+
+  Stream<Duty> watch(String groupId, String date) => _ref(groupId, date)
+      .snapshots()
+      .map((snap) => snap.exists ? Duty.fromMap(snap.data()!) : const Duty());
+
+  Stream<Set<String>> watchCalls(String groupId, String date) =>
+      _ref(groupId, date).collection(Paths.calls).snapshots().map((snap) {
+        return {for (final doc in snap.docs) doc.id};
+      });
+
+  Future<void> decline(String groupId, String date, String uid) =>
+      _ref(groupId, date).set({
+        'declined': FieldValue.arrayUnion([uid]),
+      }, SetOptions(merge: true));
+
+  /// Admin takes over a night.
+  Future<void> setOverride(String groupId, String date, String uid) =>
+      _ref(groupId, date).set({'overrideUid': uid}, SetOptions(merge: true));
+
+  Future<void> markCalled(
+    String groupId,
+    String date,
+    String uid, {
+    required bool called,
+  }) {
+    final ref = _ref(groupId, date).collection(Paths.calls).doc(uid);
+    if (!called) return ref.delete();
+    return ref.set({'at': FieldValue.serverTimestamp()});
   }
 }

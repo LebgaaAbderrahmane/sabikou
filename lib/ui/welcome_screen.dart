@@ -126,8 +126,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       // bootstrap and the profile stream take over from here.
     } on GoogleLinkNotConfigured {
       if (mounted) showSnack(context, S.googleNotConfigured);
-    } catch (_) {
-      if (mounted) showSnack(context, S.googleFailed);
+    } catch (error) {
+      debugPrint('google restore failed: $error');
+      if (mounted) {
+        showSnack(context, '${S.googleFailed} [${googleErrorCode(error)}]');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -272,11 +275,20 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               child: const Text(S.createGroup),
             ),
             if (AppConfig.googleLinkEnabled) ...[
-              const SizedBox(height: 18),
-              TextButton.icon(
-                onPressed: _busy ? null : _restore,
-                icon: const Icon(Icons.restore_rounded, size: 18),
-                label: const Text(S.restoreAccount),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _restore,
+                  icon: const Icon(Icons.account_circle_outlined, size: 20),
+                  label: const Text(S.continueWithGoogle),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                S.googleHint,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelSmall,
               ),
             ],
             const SizedBox(height: 20),

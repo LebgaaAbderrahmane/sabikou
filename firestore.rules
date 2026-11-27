@@ -118,6 +118,28 @@ service cloud.firestore {
         }
       }
 
+      // The qiyam call roster. The assignment is computed on the client from
+      // the member list and the date, so only the exceptions are stored: an
+      // admin override, declines, and who has been reached.
+      match /duty/{date} {
+        allow read: if isMember(gid);
+        allow create: if isMember(gid);
+        allow update: if isMember(gid) && (
+          isAdmin(gid)
+          || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['declined'])
+            && request.resource.data.declined.toSet()
+                 .difference(resource.data.get('declined', []).toSet())
+                 .hasOnly([request.auth.uid])
+          )
+        );
+
+        match /calls/{uid} {
+          allow read: if isMember(gid);
+          allow write: if isMember(gid);
+        }
+      }
+
       // Aggregates only: totals and per-habit weekly counts, never dates.
       match /weeks/{weekStart}/scores/{uid} {
         allow read: if isMember(gid);

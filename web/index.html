@@ -32,6 +32,21 @@
   <title>سابقوا</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0F6B5C">
+  <script id="unregister-stale-sw">
+    // The app used to ship a service worker that could keep serving an old
+    // bundle after a deploy. The web build no longer uses one, so drop any
+    // registration and cached copies once.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { r.unregister(); });
+      });
+    }
+    if (window.caches && caches.keys) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) { caches.delete(k); });
+      });
+    }
+  </script>
 </head>
 <body>
   <!--

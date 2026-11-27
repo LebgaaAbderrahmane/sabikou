@@ -50,7 +50,7 @@ fi
 
 flutter build apk --release --split-per-abi ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 # The web build is the iOS stopgap; it must ship with the same version.
-flutter build web --release --no-wasm-dry-run ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
+flutter build web --release --no-wasm-dry-run --pwa-strategy=none ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 
 # Spark forbids serving .apk from Hosting, so the same bytes are served as .dat
 # with an attachment filename; the browser still saves a tappable .apk.
@@ -59,6 +59,8 @@ rm -f hosting/*.dat
 cp "build/app/outputs/flutter-apk/${APK_ARM64}" "hosting/sabiqoo-${tag}.dat"
 cp "build/app/outputs/flutter-apk/${APK_ARM32}" "hosting/sabiqoo-${tag}-32.dat"
 
+# No service worker: it would serve a stale bundle after each deploy.
+rm -f build/web/flutter_service_worker.js
 cp -r build/web/. hosting/
 
 cat > hosting/update.json <<EOF

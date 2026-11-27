@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/dates.dart';
 import '../data/repositories.dart';
 import '../data/tracker.dart';
 import '../domain/challenge.dart';
+import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/scoring.dart';
+import '../services/google_link.dart';
 import '../services/reminders.dart';
 
 final dbProvider = Provider<FirebaseFirestore>(
@@ -31,9 +33,27 @@ final trackerProvider = Provider((ref) => Tracker(ref.watch(dbProvider)));
 final challengeRepositoryProvider = Provider(
   (ref) => ChallengeRepository(ref.watch(dbProvider)),
 );
+final dutyRepositoryProvider = Provider(
+  (ref) => DutyRepository(ref.watch(dbProvider)),
+);
 
+final dutyProvider =
+    StreamProvider.family<Duty, ({String groupId, String date})>(
+      (ref, arg) =>
+          ref.watch(dutyRepositoryProvider).watch(arg.groupId, arg.date),
+    );
+
+final callsProvider =
+    StreamProvider.family<Set<String>, ({String groupId, String date})>(
+      (ref, arg) =>
+          ref.watch(dutyRepositoryProvider).watchCalls(arg.groupId, arg.date),
+    );
+
+/// `userChanges` rather than `authStateChanges`: linking or unlinking a
+/// provider does not change *who is signed in*, so the latter never fires and
+/// the profile kept showing "link your account" after a successful link.
 final authUserProvider = StreamProvider<User?>(
-  (ref) => ref.watch(authProvider).authStateChanges(),
+  (ref) => ref.watch(authProvider).userChanges(),
 );
 
 final uidProvider = Provider<String?>(
@@ -46,11 +66,39 @@ final uidProvider = Provider<String?>(
 /// deleting the old one) gets its profile created without any manual wiring.
 final bootstrapProvider = FutureProvider<void>((ref) async {
   final auth = ref.watch(authProvider);
+
+  if (kIsWeb) {
+    // A Google redirect lands back here with the credential still pending. It
+    // must be completed before we decide "no user", or we would create an
+    // anonymous account over the sign-in we just made.
+    try {
+      await auth.getRedirectResult();
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'credential-already-in-use' &&
+          error.credential != null) {
+        // The Google account already owns an identity elsewhere. On the web the
+        // current session is usually empty, and "link my account" means "use my
+        // account", so finish it as a sign-in instead of failing silently.
+        try {
+          await auth.signOut();
+          await auth.signInWithCredential(error.credential!);
+        } catch (switchError) {
+          debugPrint('google switch failed: $switchError');
+        }
+      } else {
+        debugPrint('redirect result failed: ${error.code}');
+      }
+    } catch (error) {
+      debugPrint('redirect result failed: $error');
+    }
+  }
+
   final signedIn = ref.watch(authUserProvider);
   final user = signedIn.asData?.value ?? auth.currentUser;
 
   if (user == null) {
     if (signedIn.isLoading) return;
+    if (GoogleLink.restoring) return;
     await auth.signInAnonymously();
     return;
   }
@@ -82,8 +130,7 @@ final myGroupsProvider = StreamProvider<List<Group>>((ref) {
 });
 
 final challengesProvider = StreamProvider.family<List<Challenge>, String>(
-  (ref, groupId) =>
-      ref.watch(challengeRepositoryProvider).watch(groupId),
+  (ref, groupId) => ref.watch(challengeRepositoryProvider).watch(groupId),
 );
 
 /// Today's counts for one challenge, keyed by member uid.
@@ -98,8 +145,7 @@ final challengeDayProvider =
     );
 
 final membersProvider = StreamProvider.family<List<Member>, String>(
-  (ref, groupId) =>
-      ref.watch(groupRepositoryProvider).watchMembers(groupId),
+  (ref, groupId) => ref.watch(groupRepositoryProvider).watchMembers(groupId),
 );
 
 final scoresProvider =
@@ -128,10 +174,13 @@ class TodayNotifier extends Notifier<int> {
     _timer?.cancel();
     final now = DateTime.now();
     final nextMidnight = DateTime(now.year, now.month, now.day + 1);
-    _timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () {
-      state = Dates.today();
-      _schedule();
-    });
+    _timer = Timer(
+      nextMidnight.difference(now) + const Duration(seconds: 1),
+      () {
+        state = Dates.today();
+        _schedule();
+      },
+    );
   }
 
   void refresh() => state = Dates.today();
@@ -260,7 +309,9 @@ final todayViewProvider = Provider<AsyncValue<TodayView>>((ref) {
   final profileAsync = ref.watch(profileProvider);
   final today = ref.watch(todayProvider);
 
-  if (groupsAsync.isLoading || windowAsync.isLoading || profileAsync.isLoading) {
+  if (groupsAsync.isLoading ||
+      windowAsync.isLoading ||
+      profileAsync.isLoading) {
     return const AsyncValue.loading();
   }
   if (groupsAsync.hasError) {
@@ -293,9 +344,7 @@ final todayViewProvider = Provider<AsyncValue<TodayView>>((ref) {
       groups: groups,
       habits: ref.watch(mergedHabitsProvider),
       window: windowAsync.asData?.value ?? const {},
-      profile:
-          profile ??
-          const UserProfile(uid: ''),
+      profile: profile ?? const UserProfile(uid: ''),
       canBackfill: canBackfill,
     ),
   );

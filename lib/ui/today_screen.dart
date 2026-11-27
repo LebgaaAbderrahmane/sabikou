@@ -5,12 +5,16 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
+import '../domain/challenge.dart';
+import '../domain/duty.dart';
+import '../domain/entities.dart';
 import '../domain/habit.dart';
 import '../domain/quotes.dart';
 import '../domain/reminder_plan.dart';
 import '../domain/scoring.dart';
 import '../services/reminders.dart';
-import 'challenge_card.dart';
+import 'challenges_page.dart';
+import 'duty_card.dart';
 import 'create_group_screen.dart';
 import 'join_group_screen.dart';
 import 'widgets.dart';
@@ -51,6 +55,32 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   /// Notifications are scheduled on the phone, so each launch re-arms both the
   /// challenges and the group's habit reminders.
+  Future<void> _toggle(TodayView view, int day, String key, bool on) async {
+    final uid = ref.read(uidProvider);
+    if (uid == null) return;
+    try {
+      await ref
+          .read(trackerProvider)
+          .toggle(
+            uid: uid,
+            day: day,
+            habitKey: key,
+            on: on,
+            window: view.window,
+            groups: view.groups,
+            profile: view.profile,
+          );
+    } catch (_) {
+      if (mounted) showSnack(context, S.errorGeneric);
+    }
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(myGroupsProvider);
+    ref.invalidate(windowProvider);
+    ref.read(todayProvider.notifier).refresh();
+  }
+
   Future<void> _armReminders(TodayView view) async {
     await _armChallenges(view);
     await _armHabitReminders(view);
@@ -101,6 +131,55 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       }
     }
     await Reminders.syncHabitReminders(items);
+
+    // Qiyam duty reminders.
+    final uid = ref.read(uidProvider);
+    final dutyItems = <({int id, String title, String body, DateTime when})>[];
+    if (uid != null) {
+      for (final group in view.groups) {
+        final qiyam = group.habits['qiyam'];
+        if (qiyam == null || !qiyam.qiyamCallEnabled) continue;
+        final nightDay = nightDayFor(
+          now: now,
+          qiyamMinutes: qiyam.qiyamMinutes,
+        );
+        final date = Dates.iso(nightDay);
+        try {
+          final members = await ref.read(membersProvider(group.id).future);
+          final duty = await ref.read(
+            dutyProvider((groupId: group.id, date: date)).future,
+          );
+          final caller = resolveCaller(
+            members: members,
+            nightDay: nightDay,
+            duty: duty,
+          );
+          if (caller.isEmpty) continue;
+          final d = Dates.toDate(nightDay);
+          final at = DateTime(
+            d.year,
+            d.month,
+            d.day,
+            (qiyam.qiyamMinutes - 30) ~/ 60,
+            (qiyam.qiyamMinutes - 30) % 60,
+          );
+          if (!at.isAfter(now)) continue;
+          var name = '';
+          for (final member in members) {
+            if (member.uid == caller) name = member.displayName;
+          }
+          dutyItems.add((
+            id: 30000 + (group.id.hashCode.abs() % 20000),
+            title: S.appName,
+            body: caller == uid ? S.dutyMine : '${S.dutyOther} $name',
+            when: at,
+          ));
+        } catch (_) {
+          // No roster this launch; the card still shows in the app.
+        }
+      }
+    }
+    await Reminders.syncDuty(dutyItems);
   }
 
   /// Challenges are notified from the phone, so each launch re-arms the next
@@ -128,92 +207,73 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     await Reminders.syncChallenges(items);
   }
 
-  Future<void> _setChallengeCount(ActiveChallenge item, int count) async {
-    final uid = ref.read(uidProvider);
-    if (uid == null) return;
-    try {
-      await ref
-          .read(challengeRepositoryProvider)
-          .setCount(
-            groupId: item.group.id,
-            challengeId: item.challenge.id,
-            uid: uid,
-            date: Dates.iso(Dates.today()),
-            count: count.clamp(0, item.challenge.target),
-          );
-    } catch (_) {
-      if (mounted) showSnack(context, S.errorGeneric);
-    }
+  Future<void> _declineDuty(String groupId, String date, String uid) async {
+    final ok = await confirm(
+      context,
+      title: S.dutyDecline,
+      body: S.dutyDeclineConfirm,
+      confirmLabel: S.dutyDecline,
+    );
+    if (!ok) return;
+    await ref.read(dutyRepositoryProvider).decline(groupId, date, uid);
   }
 
-  List<Widget> _challengeCards(TodayView view) {
-    final active = ref.watch(activeChallengesProvider);
-    if (active.isEmpty) return const [];
+  /// One card per group that runs the qiyam rotation. The night the duty
+  /// belongs to is the upcoming qiyam, so the card is up for the whole day.
+  List<Widget> _dutyCards(TodayView view) {
     final uid = ref.read(uidProvider);
-    final date = Dates.iso(view.day);
+    if (uid == null) return const [];
+    final now = DateTime.now();
+    final cards = <Widget>[];
 
-    return [
-      for (final item in active)
-        Builder(
-          builder: (context) {
-            final entries =
-                ref
-                    .watch(
-                      challengeDayProvider((
-                        groupId: item.group.id,
-                        challengeId: item.challenge.id,
-                        date: date,
-                      )),
-                    )
-                    .asData
-                    ?.value ??
-                const <String, int>{};
-            final mine = uid == null ? 0 : (entries[uid] ?? 0);
-            final completed = entries.values
-                .where((count) => count >= item.challenge.target)
-                .length;
+    for (final group in view.groups) {
+      final qiyam = group.habits['qiyam'];
+      if (qiyam == null || !qiyam.qiyamCallEnabled || qiyam.isRetired) continue;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: ChallengeCard(
-                challenge: item.challenge,
-                groupName: item.group.name,
-                myCount: mine,
-                completedMembers: completed,
-                totalMembers: item.group.memberIds.length,
-                onIncrement: (delta) => _setChallengeCount(item, mine + delta),
-                onReset: () => _setChallengeCount(item, 0),
-              ),
-            );
-          },
+      final nightDay = nightDayFor(now: now, qiyamMinutes: qiyam.qiyamMinutes);
+      final date = Dates.iso(nightDay);
+      final members =
+          ref.watch(membersProvider(group.id)).asData?.value ??
+          const <Member>[];
+      if (members.isEmpty) continue;
+
+      final duty =
+          ref
+              .watch(dutyProvider((groupId: group.id, date: date)))
+              .asData
+              ?.value ??
+          const Duty();
+      final calls =
+          ref
+              .watch(callsProvider((groupId: group.id, date: date)))
+              .asData
+              ?.value ??
+          const <String>{};
+      final callerUid = resolveCaller(
+        members: members,
+        nightDay: nightDay,
+        duty: duty,
+      );
+      if (callerUid.isEmpty) continue;
+
+      cards.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: DutyCard(
+            members: members,
+            callerUid: callerUid,
+            called: calls,
+            meUid: uid,
+            qiyamMinutes: qiyam.qiyamMinutes,
+            onMarkCalled: (target, called) => ref
+                .read(dutyRepositoryProvider)
+                .markCalled(group.id, date, target, called: called),
+            onDecline: () => _declineDuty(group.id, date, uid),
+          ),
         ),
-    ];
-  }
-
-  Future<void> _toggle(TodayView view, int day, String key, bool on) async {
-    final uid = ref.read(uidProvider);
-    if (uid == null) return;
-    try {
-      await ref
-          .read(trackerProvider)
-          .toggle(
-            uid: uid,
-            day: day,
-            habitKey: key,
-            on: on,
-            window: view.window,
-            groups: view.groups,
-            profile: view.profile,
-          );
-    } catch (_) {
-      if (mounted) showSnack(context, S.errorGeneric);
+      );
     }
-  }
-
-  Future<void> _refresh() async {
-    ref.invalidate(myGroupsProvider);
-    ref.invalidate(windowProvider);
-    ref.read(todayProvider.notifier).refresh();
+    return cards;
   }
 
   @override
@@ -226,14 +286,42 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) =>
               AsyncErrorView(error: error, onRetry: _refresh),
-          data: (view) =>
-              RefreshIndicator(onRefresh: _refresh, child: _buildBody(view)),
+          data: (view) {
+            final active = ref.watch(activeChallengesProvider);
+            return Stack(
+              children: [
+                RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: _buildBody(
+                    view,
+                    bottomPadding: active.isEmpty ? 28 : 108,
+                  ),
+                ),
+                if (active.isNotEmpty)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 12,
+                    child: _ChallengeDock(
+                      active: active,
+                      onTap: _openChallenges,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildBody(TodayView view) {
+  void _openChallenges() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const ChallengesPage()));
+  }
+
+  Widget _buildBody(TodayView view, {double bottomPadding = 28}) {
     _reconcileOnce(view);
     final day = view.day - (_yesterday ? 1 : 0);
     final merged = mergeHabits(
@@ -248,7 +336,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final allDone = merged.isNotEmpty && completed == merged.length;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
       children: [
         const SizedBox(height: 4),
         Row(
@@ -267,7 +355,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        ..._challengeCards(view),
+        ..._dutyCards(view),
         if (view.groups.isEmpty)
           EmptyCard(
             icon: Icons.groups_outlined,
@@ -442,6 +530,123 @@ class _ProgressCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The only trace of challenges on Today: a small floating entry point that
+/// carries the nearest deadline and the person's own progress.
+class _ChallengeDock extends ConsumerWidget {
+  const _ChallengeDock({required this.active, required this.onTap});
+
+  final List<ActiveChallenge> active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final first = active.first;
+    final uid = ref.read(uidProvider);
+    final date = Dates.iso(Dates.today());
+    final entries =
+        ref
+            .watch(
+              challengeDayProvider((
+                groupId: first.group.id,
+                challengeId: first.challenge.id,
+                date: date,
+              )),
+            )
+            .asData
+            ?.value ??
+        const <String, int>{};
+    final mine = uid == null ? 0 : (entries[uid] ?? 0);
+    final seconds = first.challenge.secondsLeftAt(DateTime.now()) ?? 0;
+    final done = mine >= first.challenge.target;
+
+    return Material(
+      color: scheme.surface,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: (done ? AppColors.gold : scheme.primary).withValues(
+                    alpha: 0.12,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  done ? Icons.verified_rounded : Icons.flag_rounded,
+                  size: 18,
+                  color: done ? AppColors.gold : scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      active.length == 1
+                          ? first.challenge.title
+                          : '${S.challenges} · ${active.length}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      first.challenge.target > 1
+                          ? '$mine ${S.ofMax} ${first.challenge.target}'
+                          : done
+                          ? S.challengeDone
+                          : S.challengeMarkDone,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (done ? AppColors.gold : scheme.primary).withValues(
+                    alpha: 0.10,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  done ? S.challengeFinished : countdownLabel(seconds),
+                  style: TextStyle(
+                    fontFamily: 'IBMPlexSansArabic',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: done ? AppColors.gold : scheme.primary,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_left_rounded,
+                size: 20,
+                color: scheme.onSurface.withValues(alpha: 0.35),
+              ),
+            ],
+          ),
         ),
       ),
     );

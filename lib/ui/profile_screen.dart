@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_config.dart';
 import '../core/strings.dart';
@@ -62,6 +63,60 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         .saveIdentity(profile.uid, displayName: name, avatar: profile.avatar);
   }
 
+  Future<void> _editPhone(UserProfile profile) async {
+    final controller = TextEditingController(text: profile.phone);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(S.phoneLabel),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              decoration: const InputDecoration(hintText: S.phoneHint),
+            ),
+            const SizedBox(height: 10),
+            Text(S.phoneNote, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text(S.save),
+          ),
+        ],
+      ),
+    );
+    if (value == null) return;
+    if (value.isNotEmpty && !RegExp(r'^\+\d{8,15}$').hasMatch(value)) {
+      if (mounted) showSnack(context, S.phoneInvalid);
+      return;
+    }
+    await ref.read(userRepositoryProvider).savePhone(profile.uid, value);
+  }
+
+  Future<void> _logout() async {
+    final ok = await confirm(
+      context,
+      title: S.logout,
+      body: S.logoutBody,
+      confirmLabel: S.logout,
+      danger: true,
+    );
+    if (!ok) return;
+    await Reminders.cancel();
+    await FirebaseAuth.instance.signOut();
+  }
+
   Future<void> _setAvatar(UserProfile profile, int avatar) async {
     await ref
         .read(userRepositoryProvider)
@@ -116,11 +171,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     setState(() => _busy = true);
     try {
       await GoogleLink.link();
+      // Re-subscribe so providerData is read fresh; link does not change the
+      // signed-in user, so the stream would otherwise not emit.
+      ref.invalidate(authUserProvider);
       if (mounted) showSnack(context, S.googleLinked);
     } on GoogleLinkNotConfigured {
       if (mounted) showSnack(context, S.googleNotConfigured);
-    } catch (_) {
-      if (mounted) showSnack(context, S.googleFailed);
+    } on FirebaseAuthException catch (error) {
+      debugPrint('google link failed: ${error.code}');
+      if (error.code == 'credential-already-in-use' && mounted) {
+        final switchToIt = await confirm(
+          context,
+          title: S.googleSwitchTitle,
+          body: S.googleSwitchBody,
+          confirmLabel: S.googleSwitchConfirm,
+        );
+        if (switchToIt && mounted) {
+          try {
+            await GoogleLink.signIn();
+          } catch (switchError) {
+            debugPrint('google switch failed: $switchError');
+          }
+        }
+        return;
+      }
+      if (mounted) {
+        showSnack(context, '${S.googleFailed} [${googleErrorCode(error)}]');
+      }
+    } catch (error) {
+      debugPrint('google link failed: $error');
+      if (mounted) {
+        showSnack(context, '${S.googleFailed} [${googleErrorCode(error)}]');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -346,6 +428,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.phone_outlined, size: 20),
+                  title: const Text(S.phoneLabel),
+                  subtitle: Text(
+                    profile.phone.isEmpty ? S.phoneAdd : profile.phone,
+                    textDirection: profile.phone.isEmpty
+                        ? null
+                        : TextDirection.ltr,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  trailing: const Icon(Icons.edit_outlined, size: 18),
+                  onTap: () => _editPhone(profile),
+                ),
+              ),
               if (!kIsWeb) ...[
                 const SizedBox(height: 14),
                 Card(
@@ -367,6 +465,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 14),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined, size: 20),
+                  title: const Text(S.privacyPolicy),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 16),
+                  onTap: () => launchUrl(
+                    Uri.parse(S.privacyPolicyUrl),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              ),
               const SizedBox(height: 28),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _deleteAccount(profile),
@@ -382,6 +492,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 S.deleteAccountSub,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall,
+              ),
+              const SizedBox(height: 18),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _logout,
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text(S.logout),
               ),
             ],
           );

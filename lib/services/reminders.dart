@@ -159,6 +159,35 @@ class Reminders {
   );
 
   static final Set<int> _habitIds = <int>{};
+  static final Set<int> _dutyIds = <int>{};
+
+  /// One reminder per group for the qiyam call: "you are calling" for the person
+  /// on duty, "X is calling" for everyone else.
+  static Future<void> syncDuty(
+    List<({int id, String title, String body, DateTime when})> items,
+  ) async {
+    if (!_ready) return;
+    for (final id in _dutyIds) {
+      await _plugin.cancel(id: id);
+    }
+    _dutyIds.clear();
+    for (final item in items) {
+      if (!item.when.isAfter(DateTime.now())) continue;
+      try {
+        await _plugin.zonedSchedule(
+          id: item.id,
+          title: item.title,
+          body: item.body,
+          scheduledDate: tz.TZDateTime.from(item.when, tz.local),
+          notificationDetails: _challengeDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+        _dutyIds.add(item.id);
+      } catch (error) {
+        debugPrint('duty reminder failed: $error');
+      }
+    }
+  }
 
   /// Group-level habit reminders: the admin sets one time and message per habit,
   /// and every member's phone schedules it locally. Re-armed on each launch, so

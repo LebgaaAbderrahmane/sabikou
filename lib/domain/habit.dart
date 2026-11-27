@@ -27,6 +27,8 @@ class HabitConfig {
     this.remindMinutes,
     this.remindMessage = '',
     this.remindQuoteId = '',
+    this.qiyamCallEnabled = false,
+    this.qiyamMinutes = 4 * 60,
   });
 
   final String key;
@@ -56,6 +58,11 @@ class HabitConfig {
 
   /// Id from [reminderQuotes], or empty for none.
   final String remindQuoteId;
+
+  /// Only meaningful on the qiyam habit: rotate one caller per night who phones
+  /// the rest of the group before qiyam.
+  final bool qiyamCallEnabled;
+  final int qiyamMinutes;
 
   bool get hasReminder => remindMinutes != null;
 
@@ -102,6 +109,8 @@ class HabitConfig {
     bool clearReminder = false,
     String? remindMessage,
     String? remindQuoteId,
+    bool? qiyamCallEnabled,
+    int? qiyamMinutes,
   }) {
     return HabitConfig(
       key: key,
@@ -119,6 +128,8 @@ class HabitConfig {
           : (remindMinutes ?? this.remindMinutes),
       remindMessage: remindMessage ?? this.remindMessage,
       remindQuoteId: remindQuoteId ?? this.remindQuoteId,
+      qiyamCallEnabled: qiyamCallEnabled ?? this.qiyamCallEnabled,
+      qiyamMinutes: qiyamMinutes ?? this.qiyamMinutes,
     );
   }
 
@@ -136,6 +147,8 @@ class HabitConfig {
     'remindMinutes': remindMinutes,
     'remindMessage': remindMessage,
     'remindQuoteId': remindQuoteId,
+    'qiyamCallEnabled': qiyamCallEnabled,
+    'qiyamMinutes': qiyamMinutes,
   };
 
   factory HabitConfig.fromMap(String key, Map<String, dynamic> map) {
@@ -165,6 +178,8 @@ class HabitConfig {
       remindMinutes: (map['remindMinutes'] as num?)?.toInt(),
       remindMessage: map['remindMessage'] as String? ?? '',
       remindQuoteId: map['remindQuoteId'] as String? ?? '',
+      qiyamCallEnabled: map['qiyamCallEnabled'] as bool? ?? false,
+      qiyamMinutes: (map['qiyamMinutes'] as num?)?.toInt() ?? 4 * 60,
     );
   }
 }

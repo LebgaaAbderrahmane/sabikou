@@ -50,6 +50,8 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
     text: widget.initial?.remindMessage ?? '',
   );
   late String _quoteId = widget.initial?.remindQuoteId ?? '';
+  late bool _qiyamEnabled = widget.initial?.qiyamCallEnabled ?? false;
+  late int _qiyamMinutes = widget.initial?.qiyamMinutes ?? 4 * 60;
 
   @override
   void dispose() {
@@ -84,6 +86,8 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
         clearReminder: _remindMinutes == null,
         remindMessage: _message.text.trim(),
         remindQuoteId: _quoteId,
+        qiyamCallEnabled: _qiyamEnabled,
+        qiyamMinutes: _qiyamMinutes,
       ),
     );
   }
@@ -222,6 +226,50 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
               if (value != null) setState(() => _slot = value);
             },
           ),
+          if (widget.initial?.key == 'qiyam') ...[
+            const Divider(height: 32),
+            Text(
+              S.qiyamSection,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(S.qiyamEnable),
+              subtitle: Text(
+                S.qiyamEnableSub,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+              value: _qiyamEnabled,
+              onChanged: (value) => setState(() => _qiyamEnabled = value),
+            ),
+            if (_qiyamEnabled)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(S.qiyamTime),
+                trailing: Text(
+                  _clock(_qiyamMinutes),
+                  style: TextStyle(
+                    fontFamily: 'IBMPlexSansArabic',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: _qiyamMinutes ~/ 60,
+                      minute: _qiyamMinutes % 60,
+                    ),
+                  );
+                  if (picked == null) return;
+                  setState(() {
+                    _qiyamMinutes = picked.hour * 60 + picked.minute;
+                  });
+                },
+              ),
+          ],
           const Divider(height: 32),
           Text(
             S.reminderSection,

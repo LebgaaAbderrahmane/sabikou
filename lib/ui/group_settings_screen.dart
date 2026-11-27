@@ -8,6 +8,7 @@ import '../core/strings.dart';
 
 import '../data/providers.dart';
 import '../domain/catalog.dart';
+import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
 import 'challenges_screen.dart';
@@ -174,6 +175,41 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
     await ref.read(groupRepositoryProvider).regenerateCode(group);
   }
 
+  Future<void> _pickCaller(
+    String groupId,
+    String date,
+    List<Member> members,
+  ) async {
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text(S.dutyAdmin),
+        children: [
+          for (final member in members)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, member.uid),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    AvatarCircle(
+                      name: member.displayName,
+                      avatar: member.avatar,
+                      size: 32,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(member.displayName)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null) return;
+    await ref.read(dutyRepositoryProvider).setOverride(groupId, date, chosen);
+  }
+
   Future<void> _removeMember(Group group, Member member) async {
     final ok = await confirm(
       context,
@@ -292,6 +328,54 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                   ),
               ],
             ),
+          ),
+          Builder(
+            builder: (context) {
+              final qiyam = group.habits['qiyam'];
+              if (!isAdmin ||
+                  qiyam == null ||
+                  !qiyam.qiyamCallEnabled ||
+                  qiyam.isRetired) {
+                return const SizedBox.shrink();
+              }
+              final nightDay = nightDayFor(
+                now: DateTime.now(),
+                qiyamMinutes: qiyam.qiyamMinutes,
+              );
+              final date = Dates.iso(nightDay);
+              final duty =
+                  ref
+                      .watch(dutyProvider((groupId: group.id, date: date)))
+                      .asData
+                      ?.value ??
+                  const Duty();
+              final callerUid = resolveCaller(
+                members: members,
+                nightDay: nightDay,
+                duty: duty,
+              );
+              var callerName = '';
+              for (final member in members) {
+                if (member.uid == callerUid) callerName = member.displayName;
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.phone_in_talk_outlined, size: 20),
+                    title: const Text(S.dutyAdmin),
+                    subtitle: Text(
+                      callerName.isEmpty ? date : '$callerName · $date',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => _pickCaller(group.id, date, members),
+                      child: const Text(S.edit),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
           SectionLabel(
             S.habitsTitle,

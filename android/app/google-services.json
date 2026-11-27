@@ -12,7 +12,20 @@
           "package_name": "dev.abdou.sabikou"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "984277948483-7k97boib4rr0f4n28amnbk9ia69dlg89.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "dev.abdou.sabikou",
+            "certificate_hash": "c22cdbf01b877eceea99065529cf485dff55790c"
+          }
+        },
+        {
+          "client_id": "984277948483-qm6elf7vt243d8mr9enust5vihg0kr18.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB0Qyv8OJyXhOtTdHlYBx4bppDRq2kYUKc"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "984277948483-qm6elf7vt243d8mr9enust5vihg0kr18.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

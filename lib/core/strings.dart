@@ -54,7 +54,8 @@ class S {
   static const groupNameHint = 'مثال: أصحاب الخير';
   static const weekStart = 'بداية الأسبوع';
   static const habitsTitle = 'عادات / عبادات';
-  static const habitsSub = 'اختر ما تتابعونه في هذه المجموعة، ويمكنك تعديل أي عادة قبل الإنشاء.';
+  static const habitsSub =
+      'اختر ما تتابعونه في هذه المجموعة، ويمكنك تعديل أي عادة قبل الإنشاء.';
   static const addCustomHabit = 'أضف عادة خاصة';
   static const customHabitHint = 'مثال: الاتصال بالجدة';
   static const create = 'إنشاء';
@@ -118,7 +119,8 @@ class S {
   static const reminderMessageHint = 'مثال: لا تنسَ وردك اليوم';
   static const reminderQuote = 'آية أو حديث (اختياري)';
   static const reminderQuoteNone = 'بدون';
-  static const weeklyHint = 'تُحتسب مرة واحدة في الأسبوع، ويظهر زرّها حتى تُنجز.';
+  static const weeklyHint =
+      'تُحتسب مرة واحدة في الأسبوع، ويظهر زرّها حتى تُنجز.';
   static const frequency = 'التكرار';
   static const daily = 'يومي';
   static const weekly = 'أسبوعي';
@@ -132,7 +134,8 @@ class S {
   static const delete = 'حذف';
   static const habitLimit = 'الحد الأقصى 20 عبادة للمجموعة.';
   static const customLimit = 'الحد الأقصى 8 عادات خاصة.';
-  static const removeHabitConfirm = 'إزالة العادة من المجموعة؟ تبقى التسجيلات السابقة.';
+  static const removeHabitConfirm =
+      'إزالة العادة من المجموعة؟ تبقى التسجيلات السابقة.';
 
   // Profile
   static const name = 'الاسم';
@@ -148,8 +151,15 @@ class S {
       'اربط حسابك بجوجل حتى لا تفقد بياناتك إذا غيّرت هاتفك أو حذفت التطبيق.';
   static const googleLinkBtn = 'الربط بجوجل';
   static const googleLinked = 'حسابك مرتبط بجوجل';
-  static const restoreAccount = 'لديك حساب؟ استعده بجوجل';
-  static const googleFailed = 'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
+  static const continueWithGoogle = 'المتابعة بجوجل';
+  static const googleHint =
+      'إن كان لديك حساب سابق سنستعيده، وإن لم يكن سننشئ حساباً جديداً.';
+  static const googleSwitchTitle = 'هذا الحساب له بيانات سابقة';
+  static const googleSwitchBody =
+      'حساب جوجل هذا مرتبط بحساب آخر فيه مجموعاتك ونقاطك. هل تريد الدخول إليه؟';
+  static const googleSwitchConfirm = 'الدخول إلى الحساب';
+  static const googleFailed =
+      'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
   static const googleNotConfigured = 'الربط بجوجل غير مهيّأ في هذا الإصدار.';
   static const reminderDenied =
       'لم يُمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الهاتف.';
@@ -163,6 +173,7 @@ class S {
     if (count <= 10) return '$count أعضاء';
     return '$count عضواً';
   }
+
   static const anonymousNote =
       'حسابك محفوظ على هذا الجهاز. لا تحذف التطبيق قبل ربط الحساب.';
   static const deleteAccount = 'حذف حسابي';
@@ -181,6 +192,36 @@ class S {
   static const updateFailed = 'تعذّر فتح رابط التحميل.';
   static const upToDate = 'أنت على أحدث نسخة';
   static const versionLabel = 'الإصدار';
+  static const privacyPolicy = 'سياسة الخصوصية';
+  static const phoneLabel = 'رقم الهاتف';
+  static const phoneAdd = 'أضف رقمك';
+  static const phoneHint = '+213555123456';
+  static const phoneInvalid = 'أدخل الرقم مع رمز الدولة، مثل +213555123456';
+  static const phoneNote =
+      'اختياري. يراه أعضاء مجموعاتك، ويُستخدم لتذكير القيام.';
+  static const logout = 'تسجيل الخروج';
+  static const logoutBody =
+      'ستُنهي جلستك على هذا الجهاز. يمكنك الدخول مجدداً بحساب جوجل.';
+  static const qiyamSection = 'توزيع الاتصال للقيام';
+  static const qiyamEnable = 'يتصل عضو ببقية المجموعة';
+  static const qiyamEnableSub = 'بالتبناوب، عضو واحد كل ليلة، قبيل وقت القيام.';
+  static const qiyamTime = 'وقت القيام';
+  static const dutyMine = 'الليلة تتصل أنت بالمجموعة';
+  static const dutyOther = 'الليلة يتصل بكم';
+  static const dutyNoPhone = 'لا يوجد رقم';
+  static const dutyCall = 'اتصال';
+  static const dutyCalled = 'تم الاتصال';
+  static const dutyDecline = 'لا أستطيع الليلة';
+  static const dutyNext = 'التالي';
+  static const dutyShowAll = 'عرض الجميع';
+  static const dutyCollapse = 'طيّ';
+  static const dutyAllCalled = 'تم الاتصال بالجميع';
+  static const dutyOf = 'من';
+  static const dutyDeclineConfirm =
+      'سيُحوَّل الدور إلى العضو التالي، ويُعلم بقية المجموعة. متابعة؟';
+  static const dutyAdmin = 'متصل الليلة';
+  static const undo = 'تراجع';
+  static const privacyPolicyUrl = 'https://sabikou-app.web.app/privacy.html';
 
   // Challenges
   static const challenges = 'التحديات';
@@ -197,7 +238,8 @@ class S {
   static const challengeWindow = 'الوقت';
   static const challengeActive = 'مفعّل';
   static const challengeNone = 'لا توجد تحديات بعد.';
-  static const challengeDeleteConfirm = 'حذف هذا التحدي؟ ستبقى التسجيلات السابقة.';
+  static const challengeDeleteConfirm =
+      'حذف هذا التحدي؟ ستبقى التسجيلات السابقة.';
   static const challengeMarkDone = 'تم';
   static const challengeDone = 'أتممته، تقبّل الله';
   static const challengeFinished = 'انتهى';
@@ -207,7 +249,8 @@ class S {
   static const challengeTargetInvalid = 'أدخل عدداً أكبر من صفر';
   static const challengeWindowInvalid = 'وقت النهاية يجب أن يكون بعد البداية';
   static const challengeAtLeastOneDay = 'اختر يوماً واحداً على الأقل';
-  static const checkUpdates = 'التحقّق من التحديثات';  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
+  static const checkUpdates = 'التحقّق من التحديثات';
+  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
   static const retry = 'إعادة المحاولة';
   static const loading = 'جارٍ التحميل…';
   static const done = 'تم';

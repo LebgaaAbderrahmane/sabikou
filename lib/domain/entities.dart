@@ -11,6 +11,7 @@ class UserProfile {
     required this.uid,
     this.displayName = '',
     this.avatar = 0,
+    this.phone = '',
     this.remindersOn = false,
     this.reminderMinutes = 20 * 60,
     this.joinedAt = const <String, String>{},
@@ -19,6 +20,10 @@ class UserProfile {
   final String uid;
   final String displayName;
   final int avatar;
+
+  /// With country code, e.g. +213555123456. Optional; visible to the groups
+  /// the person belongs to, and used for the qiyam call rotation.
+  final String phone;
   final bool remindersOn;
 
   /// Minutes from local midnight.
@@ -32,6 +37,7 @@ class UserProfile {
   Map<String, dynamic> toMap() => {
     'displayName': displayName,
     'avatar': avatar,
+    'phone': phone,
     'remindersOn': remindersOn,
     'reminderMinutes': reminderMinutes,
     'joinedAt': joinedAt,
@@ -44,6 +50,7 @@ class UserProfile {
       uid: uid,
       displayName: map['displayName'] as String? ?? '',
       avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+      phone: map['phone'] as String? ?? '',
       remindersOn: map['remindersOn'] as bool? ?? false,
       reminderMinutes: (map['reminderMinutes'] as num?)?.toInt() ?? 20 * 60,
       joinedAt: {
@@ -57,6 +64,7 @@ class UserProfile {
   UserProfile copyWith({
     String? displayName,
     int? avatar,
+    String? phone,
     bool? remindersOn,
     int? reminderMinutes,
   }) {
@@ -64,6 +72,7 @@ class UserProfile {
       uid: uid,
       displayName: displayName ?? this.displayName,
       avatar: avatar ?? this.avatar,
+      phone: phone ?? this.phone,
       remindersOn: remindersOn ?? this.remindersOn,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       joinedAt: joinedAt,
@@ -130,7 +139,8 @@ class Group {
     return weekStartDay;
   }
 
-  int get weekStartToday => Dates.weekStart(Dates.today(), startDayOn(Dates.today()));
+  int get weekStartToday =>
+      Dates.weekStart(Dates.today(), startDayOn(Dates.today()));
 
   bool get hasPendingWeekStart => weekStartFrom != null;
 
@@ -191,6 +201,7 @@ class Member {
     required this.joinedDay,
     required this.displayName,
     required this.avatar,
+    this.phone = '',
   });
 
   final String uid;
@@ -198,6 +209,10 @@ class Member {
   final int joinedDay;
   final String displayName;
   final int avatar;
+
+  /// With country code, e.g. +213555123456. Optional; visible to the groups
+  /// the person belongs to, and used for the qiyam call rotation.
+  final String phone;
 
   bool get isAdmin => role == 'admin';
 
@@ -208,6 +223,7 @@ class Member {
       joinedDay: Dates.parseIso(map['joinedDate'] as String?) ?? 0,
       displayName: map['displayName'] as String? ?? '',
       avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+      phone: map['phone'] as String? ?? '',
     );
   }
 }
@@ -243,11 +259,12 @@ List<RankedMember> rankMembers(
       )
       .toList();
 
-  final byPoints = [...entries]..sort((a, b) {
-    final points = b.score.total.compareTo(a.score.total);
-    if (points != 0) return points;
-    return a.member.displayName.compareTo(b.member.displayName);
-  });
+  final byPoints = [...entries]
+    ..sort((a, b) {
+      final points = b.score.total.compareTo(a.score.total);
+      if (points != 0) return points;
+      return a.member.displayName.compareTo(b.member.displayName);
+    });
 
   var lastPoints = -1;
   var lastRank = 0;
