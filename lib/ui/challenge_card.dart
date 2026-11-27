@@ -234,7 +234,8 @@ class _StepButton extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
-      child: Text(label),
+      // Forced LTR: a leading "+" in an RTL paragraph reorders the digits.
+      child: Text(label, textDirection: TextDirection.ltr),
     );
   }
 }
