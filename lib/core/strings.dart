@@ -54,7 +54,7 @@ class S {
   static const groupNameHint = 'مثال: أصحاب الخير';
   static const weekStart = 'بداية الأسبوع';
   static const habitsTitle = 'عادات / عبادات';
-  static const habitsSub = 'اختر ما تتابعونه في هذه المجموعة.';
+  static const habitsSub = 'اختر ما تتابعونه في هذه المجموعة، ويمكنك تعديل أي عادة قبل الإنشاء.';
   static const addCustomHabit = 'أضف عادة خاصة';
   static const customHabitHint = 'مثال: الاتصال بالجدة';
   static const create = 'إنشاء';

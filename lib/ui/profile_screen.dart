@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -60,11 +61,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Future<void> _setAvatar(UserProfile profile, int avatar) async {
-    await ref.read(userRepositoryProvider).saveIdentity(
-      profile.uid,
-      displayName: profile.displayName,
-      avatar: avatar,
-    );
+    await ref
+        .read(userRepositoryProvider)
+        .saveIdentity(
+          profile.uid,
+          displayName: profile.displayName,
+          avatar: avatar,
+        );
   }
 
   Future<void> _toggleReminders(UserProfile profile, bool value) async {
@@ -75,11 +78,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         return;
       }
     }
-    await ref.read(userRepositoryProvider).saveReminder(
-      profile.uid,
-      enabled: value,
-      minutes: profile.reminderMinutes,
-    );
+    await ref
+        .read(userRepositoryProvider)
+        .saveReminder(
+          profile.uid,
+          enabled: value,
+          minutes: profile.reminderMinutes,
+        );
     if (value) {
       await Reminders.schedule(profile.reminderMinutes);
     } else {
@@ -95,11 +100,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final picked = await showTimePicker(context: context, initialTime: initial);
     if (picked == null) return;
     final minutes = picked.hour * 60 + picked.minute;
-    await ref.read(userRepositoryProvider).saveReminder(
-      profile.uid,
-      enabled: profile.remindersOn,
-      minutes: minutes,
-    );
+    await ref
+        .read(userRepositoryProvider)
+        .saveReminder(
+          profile.uid,
+          enabled: profile.remindersOn,
+          minutes: minutes,
+        );
     if (profile.remindersOn) await Reminders.schedule(minutes);
   }
 
@@ -247,36 +254,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
-              SectionLabel(S.reminders),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      title: const Text(S.reminders),
-                      subtitle: Text(
-                        S.reminderNote,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                      value: profile.remindersOn,
-                      onChanged: (value) => _toggleReminders(profile, value),
-                    ),
-                    if (profile.remindersOn)
-                      ListTile(
-                        title: const Text(S.reminderTime),
-                        trailing: Text(
-                          _timeLabel(profile.reminderMinutes),
-                          style: TextStyle(
-                            fontFamily: 'IBMPlexSansArabic',
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.primary,
-                          ),
+              if (!kIsWeb) ...[
+                SectionLabel(S.reminders),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: const Text(S.reminders),
+                        subtitle: Text(
+                          S.reminderNote,
+                          style: Theme.of(context).textTheme.labelSmall,
                         ),
-                        onTap: () => _pickReminderTime(profile),
+                        value: profile.remindersOn,
+                        onChanged: (value) => _toggleReminders(profile, value),
                       ),
-                  ],
+                      if (profile.remindersOn)
+                        ListTile(
+                          title: const Text(S.reminderTime),
+                          trailing: Text(
+                            _timeLabel(profile.reminderMinutes),
+                            style: TextStyle(
+                              fontFamily: 'IBMPlexSansArabic',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          onTap: () => _pickReminderTime(profile),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
               SectionLabel(S.googleLink),
               Card(
                 child: Padding(

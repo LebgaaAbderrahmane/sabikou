@@ -22,6 +22,10 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   final TextEditingController _name = TextEditingController();
   final Set<String> _selected = {...catalog.map((h) => h.key)};
   final List<HabitConfig> _customHabits = [];
+
+  /// Catalog habits edited before the group exists. Keyed by habit key so the
+  /// checkbox and the editor stay in sync.
+  final Map<String, HabitConfig> _overrides = {};
   int _weekStart = DateTime.saturday;
   bool _busy = false;
   String? _error;
@@ -30,6 +34,18 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   void dispose() {
     _name.dispose();
     super.dispose();
+  }
+
+  HabitConfig _effective(HabitConfig habit) =>
+      _overrides[habit.key] ?? habit;
+
+  Future<void> _editCatalogHabit(HabitConfig habit) async {
+    final edited = await showHabitEditor(
+      context,
+      initial: _effective(habit),
+    );
+    if (edited == null || !mounted) return;
+    setState(() => _overrides[habit.key] = edited);
   }
 
   Future<void> _addCustomHabit() async {
@@ -57,7 +73,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     }
     final habits = [
       for (final habit in catalog)
-        if (_selected.contains(habit.key)) habit,
+        if (_selected.contains(habit.key)) _effective(habit),
       ..._customHabits,
     ];
     if (habits.isEmpty) {
@@ -145,21 +161,45 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                   child: Column(
                     children: [
                       for (final habit in catalog)
-                        CheckboxListTile(
-                          value: _selected.contains(habit.key),
-                          onChanged: (value) => setState(() {
-                            if (value == true) {
-                              _selected.add(habit.key);
-                            } else {
-                              _selected.remove(habit.key);
-                            }
-                          }),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(habit.nameAr),
-                          subtitle: Text(
-                            '${S.slotLabels[habit.slot.name]} · ${habit.frequencyLabel}',
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final current = _effective(habit);
+                            final checked = _selected.contains(habit.key);
+                            return ListTile(
+                              onTap: () => setState(() {
+                                if (checked) {
+                                  _selected.remove(habit.key);
+                                } else {
+                                  _selected.add(habit.key);
+                                }
+                              }),
+                              leading: Checkbox(
+                                value: checked,
+                                onChanged: (value) => setState(() {
+                                  if (value == true) {
+                                    _selected.add(habit.key);
+                                  } else {
+                                    _selected.remove(habit.key);
+                                  }
+                                }),
+                              ),
+                              title: Text(current.nameAr),
+                              subtitle: Text(
+                                '${S.slotLabels[current.slot.name]} · '
+                                '${current.frequencyLabel}'
+                                '${current.note.isNotEmpty ? ' · ${current.note}' : ''}',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                              trailing: IconButton(
+                                tooltip: S.edit,
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  size: 19,
+                                ),
+                                onPressed: () => _editCatalogHabit(habit),
+                              ),
+                            );
+                          },
                         ),
                     ],
                   ),

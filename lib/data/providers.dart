@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/dates.dart';
@@ -55,6 +56,7 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
   // Re-arm the daily reminder on every launch. Android drops scheduled alarms
   // when the phone reboots or the app is updated, and the setting lives in the
   // profile, so launch is the reliable moment to reconcile the two.
+  if (kIsWeb) return;
   final profile = await repo.fetch(user.uid);
   if (profile.remindersOn) {
     await Reminders.schedule(profile.reminderMinutes);

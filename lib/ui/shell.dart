@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/strings.dart';
@@ -20,6 +21,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     // After the first frame, so the dialog never fights the splash.
+    if (kIsWeb) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) maybePromptForUpdate(context);
     });

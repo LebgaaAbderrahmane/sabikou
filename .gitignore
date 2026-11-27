@@ -55,7 +55,8 @@ android/key.properties
 dist/
 
 # Release artifacts are uploaded by tool/release.sh, not committed
-hosting/*.apk
-hosting/*.dat
-hosting/update.json
 .firebase/
+
+# Hosting holds built artifacts (web build + release packages)
+hosting/*
+!hosting/.gitkeep
