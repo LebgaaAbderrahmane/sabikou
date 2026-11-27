@@ -40,9 +40,17 @@ fi
 echo "Releasing ${name}+${next_code} (was ${name}+${code})"
 sed -i "s/^version: .*/version: ${name}+${next_code}/" pubspec.yaml
 
-flutter build apk --release --split-per-abi
+# Google sign-in stays dormant until a web client id is provided in
+# android/key.properties (gitignored). Once it is, every build carries it.
+GOOGLE_CLIENT_ID="$(grep -E '^googleServerClientId=' android/key.properties 2>/dev/null | cut -d= -f2- || true)"
+DART_DEFINES=()
+if [[ -n "${GOOGLE_CLIENT_ID}" ]]; then
+  DART_DEFINES=(--dart-define=GOOGLE_SERVER_CLIENT_ID="${GOOGLE_CLIENT_ID}")
+fi
+
+flutter build apk --release --split-per-abi ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 # The web build is the iOS stopgap; it must ship with the same version.
-flutter build web --release --no-wasm-dry-run
+flutter build web --release --no-wasm-dry-run ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 
 # Spark forbids serving .apk from Hosting, so the same bytes are served as .dat
 # with an attachment filename; the browser still saves a tappable .apk.

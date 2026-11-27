@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/app_config.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../data/repositories.dart';
+import '../services/google_link.dart';
 import 'create_group_screen.dart';
 import 'group_screen.dart';
 import 'widgets.dart';
@@ -98,9 +100,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       // The profile stream may already have swapped this screen for the shell;
       // the captured navigator is what keeps the user on the flow they chose.
       navigator.push(
-        MaterialPageRoute<void>(
-          builder: (_) => GroupScreen(groupId: groupId),
-        ),
+        MaterialPageRoute<void>(builder: (_) => GroupScreen(groupId: groupId)),
       );
     } on JoinException catch (exception) {
       if (mounted) {
@@ -108,6 +108,26 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _codeError = S.errorGeneric);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Recovery on a new device: sign in with Google so the person lands back on
+  /// their old account instead of the anonymous one created at launch.
+  Future<void> _restore() async {
+    setState(() {
+      _busy = true;
+      _nameError = null;
+      _codeError = null;
+    });
+    try {
+      await GoogleLink.signIn();
+      // bootstrap and the profile stream take over from here.
+    } on GoogleLinkNotConfigured {
+      if (mounted) showSnack(context, S.googleNotConfigured);
+    } catch (_) {
+      if (mounted) showSnack(context, S.googleFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -127,11 +147,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     try {
       final uid = ref.read(uidProvider);
       if (uid == null) throw StateError('no user');
-      await ref.read(userRepositoryProvider).saveIdentity(
-        uid,
-        displayName: name,
-        avatar: _avatarFor(name),
-      );
+      await ref
+          .read(userRepositoryProvider)
+          .saveIdentity(uid, displayName: name, avatar: _avatarFor(name));
       navigator.push(
         MaterialPageRoute<void>(builder: (_) => const CreateGroupScreen()),
       );
@@ -204,9 +222,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                 FilteringTextInputFormatter.deny(RegExp(r'\s')),
                 LengthLimitingTextInputFormatter(6),
                 TextInputFormatter.withFunction(
-                  (oldValue, newValue) => newValue.copyWith(
-                    text: newValue.text.toUpperCase(),
-                  ),
+                  (oldValue, newValue) =>
+                      newValue.copyWith(text: newValue.text.toUpperCase()),
                 ),
               ],
               decoration: InputDecoration(
@@ -254,7 +271,15 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               onPressed: _busy ? null : _create,
               child: const Text(S.createGroup),
             ),
-            const SizedBox(height: 28),
+            if (AppConfig.googleLinkEnabled) ...[
+              const SizedBox(height: 18),
+              TextButton.icon(
+                onPressed: _busy ? null : _restore,
+                icon: const Icon(Icons.restore_rounded, size: 18),
+                label: const Text(S.restoreAccount),
+              ),
+            ],
+            const SizedBox(height: 20),
             Text(
               S.anonymousNote,
               textAlign: TextAlign.center,

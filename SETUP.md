@@ -179,3 +179,57 @@ value:
 Neither Cloud Functions on Spark nor a paid plan is required for the first two
 if the pilot justifies it later; the schema was designed so scores can move to
 the server without a migration.
+
+## 11. Google account linking (recovery)
+
+Today the account lives on one phone: reinstalling creates a new identity and
+the history is gone. Linking Google fixes that, and it is a one-time setup.
+
+Linking and recovery are two different paths in the app: `GoogleLink.link()`
+upgrades the current anonymous account in place, `GoogleLink.signIn()` replaces
+an anonymous session with the existing one — that second path is what makes
+«استعد حسابي» work on a new phone.
+
+### Once, in the console
+
+1. **Authentication → Sign-in method → Google → Enable**, pick the project
+   support email, Save.
+2. **Google Cloud Console → APIs & Services → OAuth consent screen**:
+   - User type **External**, app name «سابقوا», support and developer email.
+   - Leave scopes at the defaults (`email`, `profile`).
+   - Add the friends' Google accounts under **Test users** while in Testing
+     (100-user cap), or publish the screen — basic scopes don't need review.
+3. **Project settings → Your apps → Android → Add fingerprint**:
+
+   ```
+   SHA-1   C2:2C:DB:F0:1B:87:7E:CE:EA:99:06:55:29:CF:48:5D:FF:55:79:0C
+   SHA-256 6E:23:E3:A5:9E:96:40:20:31:6C:F3:C2:5C:71:48:7D:AA:C2:BC:31:DE:D4:F2:D4:76:E3:B4:B3:D9:C3:58:A0
+   ```
+
+   These belong to `~/keys/sabikou-release.jks`. Re-run
+   `keytool -list -v -keystore ~/keys/sabikou-release.jks -alias sabikou`
+   if the key ever changes, and add the new fingerprint too.
+4. **Download the new `google-services.json`** from that same page and replace
+   `android/app/google-services.json`. This step is not optional: the current
+   file has **zero** OAuth clients because Google was not enabled when it was
+   generated, which is exactly why the button was disabled.
+5. **Authentication → Sign-in method → Google → Web SDK configuration** → copy
+   the **Web client ID** (`…apps.googleusercontent.com`).
+6. Put it in `android/key.properties` (gitignored):
+
+   ```
+   googleServerClientId=1234-abc.apps.googleusercontent.com
+   ```
+
+7. `./tool/release.sh` now passes it to both builds. Until that line exists the
+   Google buttons stay hidden and everything else works as before.
+
+### Then
+
+- **Link**: حسابي → «احفظ حسابك» → choose the account. The card should switch
+  to «حسابك مرتبط بجوجل» and the profile keeps its uid.
+- **Recover**: uninstall, reinstall, and on the welcome screen tap
+  «لديك حساب؟ استعده بجوجل». The account, groups and history come back.
+
+For the web build the hosting domain must be an authorized domain; Firebase
+adds `*.web.app` automatically.

@@ -148,6 +148,7 @@ class S {
       'اربط حسابك بجوجل حتى لا تفقد بياناتك إذا غيّرت هاتفك أو حذفت التطبيق.';
   static const googleLinkBtn = 'الربط بجوجل';
   static const googleLinked = 'حسابك مرتبط بجوجل';
+  static const restoreAccount = 'لديك حساب؟ استعده بجوجل';
   static const googleFailed = 'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
   static const googleNotConfigured = 'الربط بجوجل غير مهيّأ في هذا الإصدار.';
   static const reminderDenied =
