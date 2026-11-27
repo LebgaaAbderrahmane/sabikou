@@ -9,7 +9,9 @@ import '../core/theme.dart';
 import '../data/providers.dart';
 import '../domain/entities.dart';
 import '../services/google_link.dart';
+import '../services/updates.dart';
 import '../services/reminders.dart';
+import 'update_prompt.dart';
 import 'widgets.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -344,6 +346,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
+              if (!kIsWeb) ...[
+                const SizedBox(height: 14),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.system_update_alt_rounded,
+                      size: 20,
+                    ),
+                    title: const Text(S.versionLabel),
+                    subtitle: FutureBuilder<String>(
+                      future: Updates.currentVersionLabel(),
+                      builder: (context, snapshot) => Text(
+                        snapshot.data ?? '',
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.refresh_rounded, size: 18),
+                    onTap: () => checkForUpdateNow(context),
+                  ),
+                ),
+              ],
               const SizedBox(height: 28),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _deleteAccount(profile),

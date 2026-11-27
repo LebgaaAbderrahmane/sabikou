@@ -4,14 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/strings.dart';
 import '../services/updates.dart';
 
-/// Checks once per app launch and offers a newer build if one is published.
+/// The update dialog itself, shared by the automatic check and the manual one
+/// in the profile.
 ///
-/// The whole feature is optional: a failed check is silent, and "later" costs
-/// nothing but the reminder next time the app is opened.
-Future<void> maybePromptForUpdate(BuildContext context) async {
-  final info = await Updates.check();
-  if (info == null || !context.mounted) return;
-
+/// Returns true when the person chose to update.
+Future<bool> showUpdateDialog(BuildContext context, UpdateInfo info) async {
   final accepted = await showDialog<bool>(
     context: context,
     builder: (context) {
@@ -37,10 +34,7 @@ Future<void> maybePromptForUpdate(BuildContext context) async {
               Text(info.notes),
             ],
             const SizedBox(height: 12),
-            Text(
-              S.updateHowTo,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            Text(S.updateHowTo, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
         actions: [
@@ -56,16 +50,43 @@ Future<void> maybePromptForUpdate(BuildContext context) async {
       );
     },
   );
+  return accepted ?? false;
+}
 
-  if (accepted != true || !context.mounted) return;
-
+Future<void> openUpdate(BuildContext context, UpdateInfo info) async {
   final opened = await launchUrl(
     Uri.parse(info.apkUrl),
     mode: LaunchMode.externalApplication,
   );
   if (!opened && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(S.updateFailed)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(S.updateFailed)));
+  }
+}
+
+/// Silent check used on launch and on resume.
+Future<void> maybePromptForUpdate(BuildContext context) async {
+  final info = await Updates.check();
+  if (info == null || !context.mounted) return;
+  if (await showUpdateDialog(context, info) && context.mounted) {
+    await openUpdate(context, info);
+  }
+}
+
+/// Explicit check from the profile: says so when there is nothing to install.
+Future<void> checkForUpdateNow(BuildContext context) async {
+  final info = await Updates.check();
+  if (!context.mounted) return;
+  if (info == null) {
+    final version = await Updates.currentVersionLabel();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('${S.upToDate} ($version)')));
+    return;
+  }
+  if (await showUpdateDialog(context, info) && context.mounted) {
+    await openUpdate(context, info);
   }
 }

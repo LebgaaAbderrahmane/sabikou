@@ -20,6 +20,14 @@ code="${current##*+}"
 
 if [[ $# -ge 1 ]]; then
   name="$1"
+else
+  # The update check compares version *names*, so the patch must move on every
+  # release; the build number alone is not enough.
+  major="${name%%.*}"
+  rest="${name#*.}"
+  minor="${rest%%.*}"
+  patch="${rest#*.}"
+  name="${major}.${minor}.$((patch + 1))"
 fi
 next_code=$((code + 1))
 tag="${name}-${next_code}"

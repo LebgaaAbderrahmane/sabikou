@@ -170,7 +170,10 @@ class S {
       'سيُفتح المتصفح لتحميل الملف. ثبّته فوق النسخة الحالية — بياناتك ومجموعاتك تبقى كما هي.';
   static const updateNow = 'تحميل التحديث';
   static const updateLater = 'لاحقاً';
-  static const updateFailed = 'تعذّر فتح رابط التحميل.';  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
+  static const updateFailed = 'تعذّر فتح رابط التحميل.';
+  static const upToDate = 'أنت على أحدث نسخة';
+  static const versionLabel = 'الإصدار';
+  static const checkUpdates = 'التحقّق من التحديثات';  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
   static const retry = 'إعادة المحاولة';
   static const loading = 'جارٍ التحميل…';
   static const done = 'تم';

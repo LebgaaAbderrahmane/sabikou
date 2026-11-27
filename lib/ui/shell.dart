@@ -14,17 +14,41 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _tab = 0;
+
+  /// Checking on resume matters: the app usually comes back from the background
+  /// without a cold start, and an update published in between would otherwise
+  /// stay invisible for days.
+  static const _recheckAfter = Duration(hours: 6);
+  DateTime? _lastCheck;
 
   @override
   void initState() {
     super.initState();
-    // After the first frame, so the dialog never fights the splash.
+    WidgetsBinding.instance.addObserver(this);
     if (kIsWeb) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) maybePromptForUpdate(context);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkForUpdate();
+  }
+
+  void _checkForUpdate() {
+    if (kIsWeb || !mounted) return;
+    final now = DateTime.now();
+    final last = _lastCheck;
+    if (last != null && now.difference(last) < _recheckAfter) return;
+    _lastCheck = now;
+    maybePromptForUpdate(context);
   }
 
   @override

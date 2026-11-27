@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -42,9 +43,51 @@ class Updates {
 
   static const String feed = 'https://sabikou-app.web.app/update.json';
 
-  static Future<UpdateInfo?> check() async {
+  /// Semantic versions, not Android version codes: Flutter's `--split-per-abi`
+  /// rewrites the version code per ABI (0.1.3+4 became 2004 on arm64), so
+  /// comparing codes across a published bundle and an installed APK is
+  /// meaningless. The version name is identical everywhere.
+  static bool isNewer(String remote, String installed) {
+    final a = _parts(remote);
+    final b = _parts(installed);
+    for (var i = 0; i < 3; i++) {
+      if (a[i] != b[i]) return a[i] > b[i];
+    }
+    return false;
+  }
+
+  static List<int> _parts(String version) {
+    final core = version.split('+').first.split('-').first;
+    final parts = core
+        .split('.')
+        .map((p) => int.tryParse(p.trim()) ?? 0)
+        .toList();
+    while (parts.length < 3) {
+      parts.add(0);
+    }
+    return parts.take(3).toList();
+  }
+
+  static Future<String> currentVersionLabel() async {
     try {
-      final response = await http
+      final info = await PackageInfo.fromPlatform();
+      return '${info.version} (${info.buildNumber})';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// [client] and [installedVersion] exist so the logic can be tested without
+  /// a device: every failure path here is silent by design, which is exactly the
+  /// kind of code that needs a net under it.
+  static Future<UpdateInfo?> check({
+    http.Client? client,
+    String? installedVersion,
+  }) async {
+    final owned = client == null;
+    final c = client ?? http.Client();
+    try {
+      final response = await c
           .get(Uri.parse(feed))
           .timeout(const Duration(seconds: 6));
       if (response.statusCode != 200) return null;
@@ -54,14 +97,19 @@ class Updates {
       final info = UpdateInfo.fromJson(data);
       if (info.apkUrl.isEmpty) return null;
 
-      final current = int.tryParse(
-        (await PackageInfo.fromPlatform()).buildNumber,
+      final raw =
+          installedVersion ?? (await PackageInfo.fromPlatform()).version;
+      final newer = isNewer(info.versionName, raw);
+      debugPrint(
+        'update check: installed=$raw remote=${info.versionName} '
+        'newer=$newer',
       );
-      if (current == null) return null;
-
-      return info.versionCode > current ? info : null;
-    } catch (_) {
+      return newer ? info : null;
+    } catch (error) {
+      debugPrint('update check failed: $error');
       return null;
+    } finally {
+      if (owned) c.close();
     }
   }
 }
