@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../core/dates.dart';
+import '../domain/challenge.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
 import '../domain/scoring.dart';
@@ -17,6 +18,8 @@ class Paths {
   static const weeks = 'weeks';
   static const scores = 'scores';
   static const groupCodes = 'groupCodes';
+  static const challenges = 'challenges';
+  static const entries = 'entries';
 }
 
 /// 32 characters with every ambiguous glyph removed (no I, O, 0, 1).
@@ -42,12 +45,7 @@ String normalizeJoinCode(String input) {
   return value;
 }
 
-enum JoinFailure {
-  invalidCode,
-  alreadyMember,
-  groupFull,
-  tooManyGroups,
-}
+enum JoinFailure { invalidCode, alreadyMember, groupFull, tooManyGroups }
 
 class JoinException implements Exception {
   const JoinException(this.failure);
@@ -86,11 +84,10 @@ class UserRepository {
     required int avatar,
   }) async {
     final batch = _db.batch();
-    batch.set(
-      doc(uid),
-      {'displayName': displayName, 'avatar': avatar},
-      SetOptions(merge: true),
-    );
+    batch.set(doc(uid), {
+      'displayName': displayName,
+      'avatar': avatar,
+    }, SetOptions(merge: true));
 
     final groups = await _db
         .collection(Paths.groups)
@@ -111,10 +108,10 @@ class UserRepository {
     required bool enabled,
     required int minutes,
   }) {
-    return doc(uid).set(
-      {'remindersOn': enabled, 'reminderMinutes': minutes},
-      SetOptions(merge: true),
-    );
+    return doc(uid).set({
+      'remindersOn': enabled,
+      'reminderMinutes': minutes,
+    }, SetOptions(merge: true));
   }
 
   /// Leaves every group, deletes every check-in, then the profile itself.
@@ -132,9 +129,7 @@ class UserRepository {
       final memberIds =
           (group.data()['memberIds'] as List?)?.whereType<String>().toList() ??
           const <String>[];
-      final membersSnap = await group.reference
-          .collection(Paths.members)
-          .get();
+      final membersSnap = await group.reference.collection(Paths.members).get();
       final others = membersSnap.docs.where((doc) => doc.id != uid).toList();
       var wasAdmin = false;
       for (final doc in membersSnap.docs) {
@@ -231,17 +226,13 @@ class GroupRepository {
       .where('memberIds', arrayContains: uid)
       .snapshots()
       .map(
-        (snap) => snap.docs
-            .map((doc) => Group.fromMap(doc.id, doc.data()))
-            .toList()
-          ..sort((a, b) => a.name.compareTo(b.name)),
+        (snap) =>
+            snap.docs.map((doc) => Group.fromMap(doc.id, doc.data())).toList()
+              ..sort((a, b) => a.name.compareTo(b.name)),
       );
 
-  Stream<List<Member>> watchMembers(String groupId) => _groups
-      .doc(groupId)
-      .collection(Paths.members)
-      .snapshots()
-      .map((snap) {
+  Stream<List<Member>> watchMembers(String groupId) =>
+      _groups.doc(groupId).collection(Paths.members).snapshots().map((snap) {
         final members = snap.docs
             .map((doc) => Member.fromMap(doc.id, doc.data()))
             .toList();
@@ -266,8 +257,7 @@ class GroupRepository {
         .snapshots()
         .map(
           (snap) => {
-            for (final doc in snap.docs)
-              doc.id: WeekScore.fromMap(doc.data()),
+            for (final doc in snap.docs) doc.id: WeekScore.fromMap(doc.data()),
           },
         );
   }
@@ -279,6 +269,7 @@ class GroupRepository {
     required String name,
     required int weekStartDay,
     required List<HabitConfig> habits,
+    bool challengesEnabled = true,
   }) async {
     final groupRef = _groups.doc();
     var code = newJoinCode();
@@ -295,6 +286,7 @@ class GroupRepository {
       'code': code,
       'weekStartDay': weekStartDay,
       'rankingsVisible': true,
+      'challengesEnabled': challengesEnabled,
       'memberIds': [uid],
       'createdBy': uid,
       'habits': {for (final habit in habits) habit.key: habit.toMap()},
@@ -310,11 +302,9 @@ class GroupRepository {
 
     batch.set(_db.collection(Paths.groupCodes).doc(code), {'gid': groupRef.id});
 
-    batch.set(
-      _db.collection(Paths.users).doc(uid),
-      {'joinedAt.${groupRef.id}': Dates.iso(today)},
-      SetOptions(merge: true),
-    );
+    batch.set(_db.collection(Paths.users).doc(uid), {
+      'joinedAt.${groupRef.id}': Dates.iso(today),
+    }, SetOptions(merge: true));
 
     await batch.commit();
     return groupRef.id;
@@ -360,11 +350,9 @@ class GroupRepository {
     batch.update(groupRef, {
       'memberIds': FieldValue.arrayUnion([uid]),
     });
-    batch.set(
-      _db.collection(Paths.users).doc(uid),
-      {'joinedAt.$groupId': Dates.iso(Dates.today())},
-      SetOptions(merge: true),
-    );
+    batch.set(_db.collection(Paths.users).doc(uid), {
+      'joinedAt.$groupId': Dates.iso(Dates.today()),
+    }, SetOptions(merge: true));
     try {
       await batch.commit();
     } on FirebaseException catch (error) {
@@ -385,8 +373,9 @@ class GroupRepository {
     final groupRef = _groups.doc(groupId);
     final groupSnap = await groupRef.get();
     final data = groupSnap.data() ?? const <String, dynamic>{};
-    final memberIds = (data['memberIds'] as List?)?.whereType<String>().toList()
-        ?? const <String>[];
+    final memberIds =
+        (data['memberIds'] as List?)?.whereType<String>().toList() ??
+        const <String>[];
     final code = data['code'] as String? ?? '';
 
     final membersSnap = await groupRef.collection(Paths.members).get();
@@ -407,14 +396,14 @@ class GroupRepository {
     } else {
       final promote = nextAdminFor(others, wasAdmin);
       if (promote != null) batch.update(promote, {'role': 'admin'});
-      batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
+      batch.update(groupRef, {
+        'memberIds': FieldValue.arrayRemove([uid]),
+      });
     }
     batch.delete(groupRef.collection(Paths.members).doc(uid));
-    batch.set(
-      _db.collection(Paths.users).doc(uid),
-      {'joinedAt.$groupId': FieldValue.delete()},
-      SetOptions(merge: true),
-    );
+    batch.set(_db.collection(Paths.users).doc(uid), {
+      'joinedAt.$groupId': FieldValue.delete(),
+    }, SetOptions(merge: true));
     await batch.commit();
   }
 
@@ -435,7 +424,9 @@ class GroupRepository {
     final promote = nextAdminFor(others, targetWasAdmin);
     if (promote != null) batch.update(promote, {'role': 'admin'});
     batch.delete(groupRef.collection(Paths.members).doc(uid));
-    batch.update(groupRef, {'memberIds': FieldValue.arrayRemove([uid])});
+    batch.update(groupRef, {
+      'memberIds': FieldValue.arrayRemove([uid]),
+    });
     await batch.commit();
   }
 
@@ -460,10 +451,14 @@ class GroupRepository {
     String groupId, {
     String? name,
     bool? rankingsVisible,
+    bool? challengesEnabled,
   }) async {
     final patch = <String, dynamic>{};
     if (name != null) patch['name'] = name;
     if (rankingsVisible != null) patch['rankingsVisible'] = rankingsVisible;
+    if (challengesEnabled != null) {
+      patch['challengesEnabled'] = challengesEnabled;
+    }
     if (patch.isEmpty) return;
     await _groups.doc(groupId).update(patch);
   }
@@ -483,9 +478,7 @@ class GroupRepository {
   }
 
   Future<void> saveHabit(String groupId, HabitConfig habit) {
-    return _groups.doc(groupId).update({
-      'habits.${habit.key}': habit.toMap(),
-    });
+    return _groups.doc(groupId).update({'habits.${habit.key}': habit.toMap()});
   }
 
   /// Removal is a retirement, not a delete: `activeTo` is today, so today's
@@ -510,5 +503,82 @@ class GroupRepository {
     batch.set(_db.collection(Paths.groupCodes).doc(code), {'gid': group.id});
     batch.update(_groups.doc(group.id), {'code': code});
     await batch.commit();
+  }
+}
+
+/// Challenges live under the group so the same rules that protect a group
+/// protect them. Completion is per person per day, so a weekly challenge resets
+/// on its own without any scheduled job.
+class ChallengeRepository {
+  ChallengeRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> _col(String groupId) =>
+      _db.collection(Paths.groups).doc(groupId).collection(Paths.challenges);
+
+  Stream<List<Challenge>> watch(String groupId) =>
+      _col(groupId).snapshots().map((snap) {
+        final list = snap.docs
+            .map((doc) => Challenge.fromMap(doc.id, doc.data()))
+            .toList();
+        list.sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+        return list;
+      });
+
+  Future<String> create(String groupId, Challenge challenge) async {
+    final ref = _col(groupId).doc();
+    await ref.set({
+      ...challenge.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return ref.id;
+  }
+
+  Future<void> save(String groupId, Challenge challenge) =>
+      _col(groupId).doc(challenge.id).update(challenge.toMap());
+
+  Future<void> delete(String groupId, String challengeId) =>
+      _col(groupId).doc(challengeId).delete();
+
+  /// Today's counts, keyed by member uid.
+  Stream<Map<String, int>> watchDay(
+    String groupId,
+    String challengeId,
+    String date,
+  ) {
+    return _col(groupId)
+        .doc(challengeId)
+        .collection(Paths.entries)
+        .where('date', isEqualTo: date)
+        .snapshots()
+        .map(
+          (snap) => {
+            for (final doc in snap.docs)
+              doc.data()['uid'] as String? ?? '':
+                  (doc.data()['count'] as num?)?.toInt() ?? 0,
+          }..remove(''),
+        );
+  }
+
+  /// Writes an absolute count, never an increment, so a retried offline write
+  /// cannot double-count.
+  Future<void> setCount({
+    required String groupId,
+    required String challengeId,
+    required String uid,
+    required String date,
+    required int count,
+  }) {
+    final ref = _col(
+      groupId,
+    ).doc(challengeId).collection(Paths.entries).doc('${uid}_$date');
+    if (count <= 0) return ref.delete().catchError((_) {});
+    return ref.set({
+      'uid': uid,
+      'date': date,
+      'count': count,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 }

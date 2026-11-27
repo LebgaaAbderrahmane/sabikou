@@ -173,6 +173,32 @@ class S {
   static const updateFailed = 'تعذّر فتح رابط التحميل.';
   static const upToDate = 'أنت على أحدث نسخة';
   static const versionLabel = 'الإصدار';
+
+  // Challenges
+  static const challenges = 'التحديات';
+  static const challengesEnabled = 'تحديات المجموعة';
+  static const challengesEnabledSub =
+      'تحدٍّ جماعي في يوم محدد، مثل الصلاة على النبي ٣٥٠ مرة يوم الجمعة.';
+  static const challengeNew = 'تحدٍّ جديد';
+  static const challengeTitle = 'عنوان التحدي';
+  static const challengeTitleHint = 'مثال: الصلاة على النبي ٣٥٠ مرة';
+  static const challengeDetails = 'تفاصيل (اختياري)';
+  static const challengeDetailsHint = 'ما المطلوب بالضبط؟';
+  static const challengeTarget = 'العدد المطلوب';
+  static const challengeDays = 'الأيام';
+  static const challengeWindow = 'الوقت';
+  static const challengeActive = 'مفعّل';
+  static const challengeNone = 'لا توجد تحديات بعد.';
+  static const challengeDeleteConfirm = 'حذف هذا التحدي؟ ستبقى التسجيلات السابقة.';
+  static const challengeMarkDone = 'تم';
+  static const challengeDone = 'أتممته، تقبّل الله';
+  static const challengeFinished = 'انتهى';
+  static const challengeNobodyYet = 'لم يتمّه أحد بعد';
+  static const challengeCompletedBy = 'أتمّه';
+  static const reset = 'إعادة';
+  static const challengeTargetInvalid = 'أدخل عدداً أكبر من صفر';
+  static const challengeWindowInvalid = 'وقت النهاية يجب أن يكون بعد البداية';
+  static const challengeAtLeastOneDay = 'اختر يوماً واحداً على الأقل';
   static const checkUpdates = 'التحقّق من التحديثات';  static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
   static const retry = 'إعادة المحاولة';
   static const loading = 'جارٍ التحميل…';

@@ -10,6 +10,7 @@ import '../data/providers.dart';
 import '../domain/catalog.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
+import 'challenges_screen.dart';
 import 'habit_editor_sheet.dart';
 import 'widgets.dart';
 
@@ -113,8 +114,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) =>
-          _AddHabitSheet(existing: live.map((h) => h.key).toSet()),
+      builder: (_) => _AddHabitSheet(existing: live.map((h) => h.key).toSet()),
     );
     if (picked == null) return;
     if (!mounted) return;
@@ -158,9 +158,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
     if (!ok) return;
     final uid = ref.read(uidProvider);
     if (uid == null) return;
-    await ref
-        .read(groupRepositoryProvider)
-        .leave(uid: uid, groupId: group.id);
+    await ref.read(groupRepositoryProvider).leave(uid: uid, groupId: group.id);
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -204,8 +202,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
     }
 
     final members =
-        ref.watch(membersProvider(group.id)).asData?.value ??
-        const <Member>[];
+        ref.watch(membersProvider(group.id)).asData?.value ?? const <Member>[];
     final uid = ref.watch(uidProvider);
     var isAdmin = false;
     for (final member in members) {
@@ -223,7 +220,9 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
           Card(
             child: ListTile(
               title: Text(group.name),
-              trailing: isAdmin ? const Icon(Icons.edit_outlined, size: 18) : null,
+              trailing: isAdmin
+                  ? const Icon(Icons.edit_outlined, size: 18)
+                  : null,
               onTap: isAdmin ? () => _rename(group) : null,
             ),
           ),
@@ -238,7 +237,9 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                     : Dates.weekdayName(group.startDayOn(today)),
                 style: Theme.of(context).textTheme.labelSmall,
               ),
-              trailing: isAdmin ? const Icon(Icons.edit_outlined, size: 18) : null,
+              trailing: isAdmin
+                  ? const Icon(Icons.edit_outlined, size: 18)
+                  : null,
               onTap: isAdmin ? () => _pickWeekStart(group) : null,
             ),
           ),
@@ -256,6 +257,40 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                         .read(groupRepositoryProvider)
                         .updateSettings(group.id, rankingsVisible: value)
                   : null,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text(S.challengesEnabled),
+                  subtitle: Text(
+                    S.challengesEnabledSub,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                  value: group.challengesEnabled,
+                  onChanged: isAdmin
+                      ? (value) => ref
+                            .read(groupRepositoryProvider)
+                            .updateSettings(group.id, challengesEnabled: value)
+                      : null,
+                ),
+                if (group.challengesEnabled)
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined, size: 20),
+                    title: const Text(S.challenges),
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: isAdmin
+                        ? () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  ChallengesScreen(groupId: group.id),
+                            ),
+                          )
+                        : null,
+                  ),
+              ],
             ),
           ),
           SectionLabel(
@@ -332,7 +367,10 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                     trailing: isAdmin && member.uid != uid
                         ? IconButton(
                             tooltip: S.removeMember,
-                            icon: const Icon(Icons.person_remove_outlined, size: 18),
+                            icon: const Icon(
+                              Icons.person_remove_outlined,
+                              size: 18,
+                            ),
                             onPressed: () => _removeMember(group, member),
                           )
                         : null,

@@ -152,6 +152,61 @@ async function main() {
   await check('Bob can read the aggregate board (scores)', getDoc(doc(bob, 'groups', GID, 'weeks', WS, 'scores', 'bob')), true);
   await check('Bob cannot write into a group he left', setDoc(doc(eve, 'groups', GID, 'weeks', WS, 'scores', 'eve'), { total: 5, max: 79, perHabit: {}, updatedAt: 1 }), false);
 
+  // 4b. Challenges: group configuration is admin-only, completion is personal.
+  await check(
+    'an admin can create a challenge',
+    setDoc(doc(alice, 'groups', GID, 'challenges', 'ch1'), {
+      title: 'الصلاة على النبي ٣٥٠ مرة',
+      details: '',
+      target: 350,
+      weekdays: [5],
+      startMinutes: 0,
+      endMinutes: 1440,
+      active: true,
+    }),
+    true,
+  );
+  await check(
+    'a member cannot create a challenge',
+    setDoc(doc(bob, 'groups', GID, 'challenges', 'ch2'), {
+      title: 'x',
+      target: 1,
+      weekdays: [5],
+      startMinutes: 0,
+      endMinutes: 1440,
+      active: true,
+    }),
+    false,
+  );
+  await check(
+    'a member can read the challenges',
+    getDocs(collection(bob, 'groups', GID, 'challenges')),
+    true,
+  );
+  await check(
+    'a member can record their own progress',
+    setDoc(doc(bob, 'groups', GID, 'challenges', 'ch1', 'entries', 'bob_2026-11-27'), {
+      uid: 'bob',
+      date: '2026-11-27',
+      count: 350,
+    }),
+    true,
+  );
+  await check(
+    'a member cannot record progress for someone else',
+    setDoc(doc(bob, 'groups', GID, 'challenges', 'ch1', 'entries', 'alice_2026-11-27'), {
+      uid: 'alice',
+      date: '2026-11-27',
+      count: 350,
+    }),
+    false,
+  );
+  await check(
+    'a non-member cannot read the challenges',
+    getDocs(collection(eve, 'groups', GID, 'challenges')),
+    false,
+  );
+
   // 5. Admin vs member permissions
   await check('a member cannot hide rankings', updateDoc(doc(bob, 'groups', GID), { rankingsVisible: false }), false);
   await check('a member cannot edit habits', updateDoc(doc(bob, 'groups', GID), { 'habits.morning_adhkar.nameAr': 'x' }), false);

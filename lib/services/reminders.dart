@@ -107,6 +107,47 @@ class Reminders {
     }
   }
 
+  static const NotificationDetails _challengeDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'challenges',
+      'التحديات',
+      channelDescription: 'تنبيه عند بدء تحدٍّ في مجموعتك',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+    ),
+  );
+
+  /// Ids of the challenge alarms we own, so a resync can clear only those and
+  /// leave the daily reminder alone.
+  static final Set<int> _challengeIds = <int>{};
+
+  static Future<void> syncChallenges(
+    List<({int id, String title, String body, DateTime when})> items,
+  ) async {
+    if (!_ready) return;
+    for (final id in _challengeIds) {
+      await _plugin.cancel(id: id);
+    }
+    _challengeIds.clear();
+
+    for (final item in items) {
+      if (!item.when.isAfter(DateTime.now())) continue;
+      try {
+        await _plugin.zonedSchedule(
+          id: item.id,
+          title: item.title,
+          body: item.body,
+          scheduledDate: tz.TZDateTime.from(item.when, tz.local),
+          notificationDetails: _challengeDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+        _challengeIds.add(item.id);
+      } catch (error) {
+        debugPrint('challenge reminder failed: $error');
+      }
+    }
+  }
+
   static Future<void> cancel() async {
     if (!_ready) return;
     await _plugin.cancel(id: _reminderId);

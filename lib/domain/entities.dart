@@ -89,6 +89,7 @@ class Group {
     required this.habits,
     this.weekStartFrom,
     this.weekStartPrev,
+    this.challengesEnabled = false,
   });
 
   final String id;
@@ -109,6 +110,9 @@ class Group {
   final int? weekStartPrev;
 
   final bool rankingsVisible;
+
+  /// Group challenges are opt-in at creation and can be turned off later.
+  final bool challengesEnabled;
   final List<String> memberIds;
   final String createdBy;
 
@@ -160,6 +164,7 @@ class Group {
       weekStartFrom: Dates.parseIso(map['weekStartFrom'] as String?),
       weekStartPrev: (map['weekStartPrev'] as num?)?.toInt(),
       rankingsVisible: map['rankingsVisible'] as bool? ?? true,
+      challengesEnabled: map['challengesEnabled'] as bool? ?? false,
       memberIds: [
         if (rawMembers is List)
           for (final id in rawMembers)

@@ -8,6 +8,8 @@ import '../data/providers.dart';
 
 import '../domain/habit.dart';
 import '../domain/scoring.dart';
+import '../services/reminders.dart';
+import 'challenge_card.dart';
 import 'create_group_screen.dart';
 import 'join_group_screen.dart';
 import 'widgets.dart';
@@ -43,6 +45,94 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             profile: view.profile,
           );
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _armChallenges(view));
+  }
+
+  /// Challenges are notified from the phone, so each launch re-arms the next
+  /// occurrence of every challenge in every group that has them.
+  Future<void> _armChallenges(TodayView view) async {
+    final items = <({int id, String title, String body, DateTime when})>[];
+    for (final group in view.groups) {
+      if (!group.challengesEnabled) continue;
+      try {
+        final list = await ref.read(challengesProvider(group.id).future);
+        for (final challenge in list) {
+          final when = challenge.nextStart(DateTime.now());
+          if (when == null) continue;
+          items.add((
+            id: 5000 + (challenge.id.hashCode.abs() % 90000),
+            title: group.name,
+            body: 'تحدي اليوم: ${challenge.title}',
+            when: when,
+          ));
+        }
+      } catch (_) {
+        // A missing group or offline read just means no reminder this launch.
+      }
+    }
+    await Reminders.syncChallenges(items);
+  }
+
+  Future<void> _setChallengeCount(ActiveChallenge item, int count) async {
+    final uid = ref.read(uidProvider);
+    if (uid == null) return;
+    try {
+      await ref
+          .read(challengeRepositoryProvider)
+          .setCount(
+            groupId: item.group.id,
+            challengeId: item.challenge.id,
+            uid: uid,
+            date: Dates.iso(Dates.today()),
+            count: count.clamp(0, item.challenge.target),
+          );
+    } catch (_) {
+      if (mounted) showSnack(context, S.errorGeneric);
+    }
+  }
+
+  List<Widget> _challengeCards(TodayView view) {
+    final active = ref.watch(activeChallengesProvider);
+    if (active.isEmpty) return const [];
+    final uid = ref.read(uidProvider);
+    final date = Dates.iso(view.day);
+
+    return [
+      for (final item in active)
+        Builder(
+          builder: (context) {
+            final entries =
+                ref
+                    .watch(
+                      challengeDayProvider((
+                        groupId: item.group.id,
+                        challengeId: item.challenge.id,
+                        date: date,
+                      )),
+                    )
+                    .asData
+                    ?.value ??
+                const <String, int>{};
+            final mine = uid == null ? 0 : (entries[uid] ?? 0);
+            final completed = entries.values
+                .where((count) => count >= item.challenge.target)
+                .length;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ChallengeCard(
+                challenge: item.challenge,
+                groupName: item.group.name,
+                myCount: mine,
+                completedMembers: completed,
+                totalMembers: item.group.memberIds.length,
+                onIncrement: (delta) => _setChallengeCount(item, mine + delta),
+                onReset: () => _setChallengeCount(item, 0),
+              ),
+            );
+          },
+        ),
+    ];
   }
 
   Future<void> _toggle(TodayView view, int day, String key, bool on) async {
@@ -81,10 +171,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) =>
               AsyncErrorView(error: error, onRetry: _refresh),
-          data: (view) => RefreshIndicator(
-            onRefresh: _refresh,
-            child: _buildBody(view),
-          ),
+          data: (view) =>
+              RefreshIndicator(onRefresh: _refresh, child: _buildBody(view)),
         ),
       ),
     );
@@ -94,13 +182,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     _reconcileOnce(view);
     final day = view.day - (_yesterday ? 1 : 0);
     final merged = mergeHabits(
-      habitsByGroup: {for (final group in view.groups) group.id: group.habitList},
+      habitsByGroup: {
+        for (final group in view.groups) group.id: group.habitList,
+      },
       day: day,
     );
     final checked = view.checkedOn(day);
-    final completed = merged
-        .where((m) => checked.contains(m.habit.key))
-        .length;
+    final completed = merged.where((m) => checked.contains(m.habit.key)).length;
     final groupNames = {for (final g in view.groups) g.id: g.name};
     final allDone = merged.isNotEmpty && completed == merged.length;
 
@@ -124,6 +212,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ],
         ),
         const SizedBox(height: 14),
+        ..._challengeCards(view),
         if (view.groups.isEmpty)
           EmptyCard(
             icon: Icons.groups_outlined,

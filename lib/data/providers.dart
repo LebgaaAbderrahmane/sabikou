@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/dates.dart';
 import '../data/repositories.dart';
 import '../data/tracker.dart';
+import '../domain/challenge.dart';
 import '../domain/entities.dart';
 import '../domain/scoring.dart';
 import '../services/reminders.dart';
@@ -27,6 +28,9 @@ final checkinRepositoryProvider = Provider(
   (ref) => CheckinRepository(ref.watch(dbProvider)),
 );
 final trackerProvider = Provider((ref) => Tracker(ref.watch(dbProvider)));
+final challengeRepositoryProvider = Provider(
+  (ref) => ChallengeRepository(ref.watch(dbProvider)),
+);
 
 final authUserProvider = StreamProvider<User?>(
   (ref) => ref.watch(authProvider).authStateChanges(),
@@ -77,6 +81,22 @@ final myGroupsProvider = StreamProvider<List<Group>>((ref) {
   return ref.watch(groupRepositoryProvider).watchMine(uid);
 });
 
+final challengesProvider = StreamProvider.family<List<Challenge>, String>(
+  (ref, groupId) =>
+      ref.watch(challengeRepositoryProvider).watch(groupId),
+);
+
+/// Today's counts for one challenge, keyed by member uid.
+final challengeDayProvider =
+    StreamProvider.family<
+      Map<String, int>,
+      ({String groupId, String challengeId, String date})
+    >(
+      (ref, arg) => ref
+          .watch(challengeRepositoryProvider)
+          .watchDay(arg.groupId, arg.challengeId, arg.date),
+    );
+
 final membersProvider = StreamProvider.family<List<Member>, String>(
   (ref, groupId) =>
       ref.watch(groupRepositoryProvider).watchMembers(groupId),
@@ -118,6 +138,58 @@ class TodayNotifier extends Notifier<int> {
 }
 
 final todayProvider = NotifierProvider<TodayNotifier, int>(TodayNotifier.new);
+
+/// Re-emits every minute so time-windowed things (challenges) open and close
+/// while the app is in the foreground.
+class MinuteNotifier extends Notifier<int> {
+  Timer? _timer;
+
+  @override
+  int build() {
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      state = state + 1;
+    });
+    ref.onDispose(() => _timer?.cancel());
+    return 0;
+  }
+}
+
+final minuteTickProvider = NotifierProvider<MinuteNotifier, int>(
+  MinuteNotifier.new,
+);
+
+/// A challenge that is open right now, with the group that owns it.
+class ActiveChallenge {
+  const ActiveChallenge({required this.group, required this.challenge});
+
+  final Group group;
+  final Challenge challenge;
+}
+
+final activeChallengesProvider = Provider<List<ActiveChallenge>>((ref) {
+  ref.watch(minuteTickProvider);
+  final groups = ref.watch(myGroupsProvider).asData?.value ?? const <Group>[];
+  final now = DateTime.now();
+  final day = Dates.of(now);
+  final minutes = now.hour * 60 + now.minute;
+
+  final active = <ActiveChallenge>[];
+  for (final group in groups) {
+    if (!group.challengesEnabled) continue;
+    final list =
+        ref.watch(challengesProvider(group.id)).asData?.value ??
+        const <Challenge>[];
+    for (final challenge in list) {
+      if (challenge.isOpenAt(day, minutes)) {
+        active.add(ActiveChallenge(group: group, challenge: challenge));
+      }
+    }
+  }
+  active.sort(
+    (a, b) => a.challenge.endMinutes.compareTo(b.challenge.endMinutes),
+  );
+  return active;
+});
 
 /// Check-ins for a rolling window wide enough to contain every group's current
 /// week, whatever day each group starts on.

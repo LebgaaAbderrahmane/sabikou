@@ -27,6 +27,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
   /// checkbox and the editor stay in sync.
   final Map<String, HabitConfig> _overrides = {};
   int _weekStart = DateTime.saturday;
+  bool _challenges = true;
   bool _busy = false;
   String? _error;
 
@@ -36,14 +37,10 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     super.dispose();
   }
 
-  HabitConfig _effective(HabitConfig habit) =>
-      _overrides[habit.key] ?? habit;
+  HabitConfig _effective(HabitConfig habit) => _overrides[habit.key] ?? habit;
 
   Future<void> _editCatalogHabit(HabitConfig habit) async {
-    final edited = await showHabitEditor(
-      context,
-      initial: _effective(habit),
-    );
+    final edited = await showHabitEditor(context, initial: _effective(habit));
     if (edited == null || !mounted) return;
     setState(() => _overrides[habit.key] = edited);
   }
@@ -99,12 +96,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             name: name,
             weekStartDay: _weekStart,
             habits: habits,
+            challengesEnabled: _challenges,
           );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => GroupScreen(groupId: groupId),
-        ),
+        MaterialPageRoute<void>(builder: (_) => GroupScreen(groupId: groupId)),
       );
     } catch (_) {
       if (mounted) showSnack(context, S.errorGeneric);
@@ -154,6 +150,18 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     if (value != null) setState(() => _weekStart = value);
                   },
                 ),
+                const SizedBox(height: 14),
+                Card(
+                  child: SwitchListTile(
+                    title: const Text(S.challengesEnabled),
+                    subtitle: Text(
+                      S.challengesEnabledSub,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    value: _challenges,
+                    onChanged: (value) => setState(() => _challenges = value),
+                  ),
+                ),
                 SectionLabel(S.habitsTitle),
                 Text(S.habitsSub, style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 10),
@@ -192,10 +200,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                               ),
                               trailing: IconButton(
                                 tooltip: S.edit,
-                                icon: const Icon(
-                                  Icons.edit_outlined,
-                                  size: 19,
-                                ),
+                                icon: const Icon(Icons.edit_outlined, size: 19),
                                 onPressed: () => _editCatalogHabit(habit),
                               ),
                             );
@@ -254,9 +259,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).scaffoldBackgroundColor,
               border: Border(
-                top: BorderSide(
-                  color: scheme.outline.withValues(alpha: 0.7),
-                ),
+                top: BorderSide(color: scheme.outline.withValues(alpha: 0.7)),
               ),
             ),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -272,7 +275,9 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text('${S.create} · ${_selected.length + _customHabits.length}'),
+                      : Text(
+                          '${S.create} · ${_selected.length + _customHabits.length}',
+                        ),
                 ),
               ),
             ),

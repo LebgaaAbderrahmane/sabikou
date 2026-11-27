@@ -66,6 +66,7 @@ service cloud.firestore {
             'weekStartPrev',
             'weekStartFrom',
             'rankingsVisible',
+            'challengesEnabled',
             'habits',
             'code',
             'memberIds',
@@ -100,6 +101,21 @@ service cloud.firestore {
         // Your own row (name/avatar snapshot) or an admin promoting someone.
         allow update: if (isSelf(uid) && isMember(gid)) || isAdmin(gid);
         allow delete: if isSelf(uid) || isAdmin(gid);
+      }
+
+      // Challenges are group configuration: everyone reads, only an admin
+      // changes them. Completion is per person, so a member may only write
+      // their own entry and only for themselves.
+      match /challenges/{challengeId} {
+        allow read: if isMember(gid);
+        allow write: if isAdmin(gid);
+
+        match /entries/{entryId} {
+          allow read: if isMember(gid);
+          allow create, update: if isMember(gid)
+            && request.resource.data.uid == request.auth.uid;
+          allow delete: if isMember(gid) && resource.data.uid == request.auth.uid;
+        }
       }
 
       // Aggregates only: totals and per-habit weekly counts, never dates.
