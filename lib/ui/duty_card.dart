@@ -215,10 +215,38 @@ class _DutyCardState extends State<DutyCard> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            '${widget.groupName} · '
-            '${mine ? '${widget.called.length} ${S.dutyOf} ${list.where((m) => m.phone.isNotEmpty).length}' : (caller.phone.isEmpty ? S.dutyNoPhone : caller.phone)}',
-            style: Theme.of(context).textTheme.labelSmall,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  widget.groupName,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  mine
+                      ? '${widget.called.length} ${S.dutyOf} '
+                            '${list.where((m) => m.phone.isNotEmpty).length}'
+                      : (caller.phone.isEmpty ? S.dutyNoPhone : caller.phone),
+                  textDirection: mine || caller.phone.isEmpty
+                      ? null
+                      : TextDirection.ltr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ),
+            ],
           ),
           if (mine && !_expanded) ...[
             _nextCall(context, list),
