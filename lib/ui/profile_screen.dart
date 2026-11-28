@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_config.dart';
+import '../core/phone.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
@@ -33,52 +34,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return '$hour12:${minute.toString().padLeft(2, '0')} $suffix';
   }
 
-  Future<void> _editName(UserProfile profile) async {
-    final controller = TextEditingController(text: profile.displayName);
-    final name = await showDialog<String>(
+  Future<void> _editIdentity(UserProfile profile) async {
+    final nameController = TextEditingController(text: profile.displayName);
+    final phoneController = TextEditingController(text: profile.phone);
+    final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text(S.name),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 30,
-          decoration: const InputDecoration(counterText: ''),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(S.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text(S.save),
-          ),
-        ],
-      ),
-    );
-    if (name == null || name.length < 2) return;
-    await ref
-        .read(userRepositoryProvider)
-        .saveIdentity(profile.uid, displayName: name, avatar: profile.avatar);
-  }
-
-  Future<void> _editPhone(UserProfile profile) async {
-    final controller = TextEditingController(text: profile.phone);
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(S.phoneLabel),
+        title: const Text(S.editInfo),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
-              controller: controller,
+              controller: nameController,
               autofocus: true,
+              maxLength: 30,
+              decoration: const InputDecoration(
+                labelText: S.yourName,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: phoneController,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(hintText: S.phoneHint),
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(
+                labelText: S.phoneLabel,
+                hintText: S.phoneHint,
+                hintTextDirection: TextDirection.ltr,
+              ),
             ),
             const SizedBox(height: 10),
             Text(S.phoneNote, style: Theme.of(context).textTheme.labelSmall),
@@ -86,22 +71,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text(S.cancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            onPressed: () => Navigator.pop(context, true),
             child: const Text(S.save),
           ),
         ],
       ),
     );
-    if (value == null) return;
-    if (value.isNotEmpty && !RegExp(r'^\+\d{8,15}$').hasMatch(value)) {
+    if (saved != true) return;
+
+    final name = nameController.text.trim();
+    if (name.isEmpty) return;
+    final phone = normalizePhone(phoneController.text);
+    if (phone.isNotEmpty && !isValidPhone(phone)) {
       if (mounted) showSnack(context, S.phoneInvalid);
       return;
     }
-    await ref.read(userRepositoryProvider).savePhone(profile.uid, value);
+    await ref
+        .read(userRepositoryProvider)
+        .saveIdentity(profile.uid, displayName: name, avatar: profile.avatar);
+    await ref.read(userRepositoryProvider).savePhone(profile.uid, phone);
   }
 
   Future<void> _logout() async {
@@ -277,6 +269,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               profile.displayName,
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            if (profile.phone.isNotEmpty)
+                              Text(
+                                profile.phone,
+                                textDirection: TextDirection.ltr,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            if (user?.email != null)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (user!.emailVerified)
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 13,
+                                      color: AppColors.gold,
+                                    ),
+                                  if (user.emailVerified)
+                                    const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      user.email!,
+                                      textDirection: TextDirection.ltr,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             const SizedBox(height: 2),
                             Text(
                               '${groups.length} ${S.groupsCount}',
@@ -286,7 +309,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () => _editName(profile),
+                        onPressed: () => _editIdentity(profile),
                         icon: const Icon(Icons.edit_outlined, size: 20),
                       ),
                     ],
@@ -426,22 +449,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ],
                     ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.phone_outlined, size: 20),
-                  title: const Text(S.phoneLabel),
-                  subtitle: Text(
-                    profile.phone.isEmpty ? S.phoneAdd : profile.phone,
-                    textDirection: profile.phone.isEmpty
-                        ? null
-                        : TextDirection.ltr,
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                  trailing: const Icon(Icons.edit_outlined, size: 18),
-                  onTap: () => _editPhone(profile),
                 ),
               ),
               if (!kIsWeb) ...[

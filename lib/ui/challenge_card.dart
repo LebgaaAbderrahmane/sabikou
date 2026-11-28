@@ -61,15 +61,29 @@ class _ChallengeCardState extends State<ChallengeCard> {
         ? 0.0
         : (widget.myCount / challenge.target).clamp(0.0, 1.0);
 
-    return Card(
-      color: done ? AppColors.gold.withValues(alpha: 0.10) : null,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: done
-              ? AppColors.gold.withValues(alpha: 0.55)
-              : scheme.outline.withValues(alpha: 0.7),
+    final accent = done ? AppColors.gold : scheme.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [
+            accent.withValues(alpha: 0.16),
+            scheme.surface,
+            scheme.surface,
+          ],
+          stops: const [0, 0.55, 1],
         ),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: 0.18),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),

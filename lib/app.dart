@@ -8,6 +8,7 @@ import 'core/strings.dart';
 import 'core/theme.dart';
 import 'data/providers.dart';
 import 'ui/shell.dart';
+import 'ui/sign_in_screen.dart';
 import 'ui/splash_view.dart';
 import 'ui/welcome_screen.dart';
 
@@ -74,6 +75,13 @@ class _RootGateState extends ConsumerState<_RootGate> {
       return _StartupError(key: const ValueKey('error'), error: boot.error!);
     }
 
+    final auth = ref.watch(authUserProvider);
+    if (auth.isLoading) return const SplashView(key: ValueKey('splash'));
+    final user = auth.asData?.value;
+    if (user == null) {
+      return const SignInScreen(key: ValueKey('signin'));
+    }
+
     final profile = ref.watch(profileProvider);
     if (profile.isLoading) return const SplashView(key: ValueKey('splash'));
     if (profile.hasError) {
@@ -83,7 +91,7 @@ class _RootGateState extends ConsumerState<_RootGate> {
     final value = profile.asData?.value;
     if (value == null) return const SplashView(key: ValueKey('splash'));
     if (!value.hasName) {
-      return const WelcomeScreen(key: ValueKey('welcome'));
+      return const WelcomeScreen(key: ValueKey('onboarding'));
     }
     return const AppShell(key: ValueKey('shell'));
   }

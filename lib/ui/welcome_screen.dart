@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/app_config.dart';
+import '../core/phone.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../data/repositories.dart';
-import '../services/google_link.dart';
 import 'create_group_screen.dart';
 import 'group_screen.dart';
 import 'widgets.dart';
@@ -26,6 +25,7 @@ class WelcomeScreen extends ConsumerStatefulWidget {
 class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _code = TextEditingController();
+  final TextEditingController _phone = TextEditingController();
   bool _busy = false;
   String? _nameError;
   String? _codeError;
@@ -34,6 +34,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   void dispose() {
     _name.dispose();
     _code.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -97,6 +98,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       await ref
           .read(userRepositoryProvider)
           .saveIdentity(uid, displayName: name, avatar: avatar);
+      await _savePhone(uid);
       // The profile stream may already have swapped this screen for the shell;
       // the captured navigator is what keeps the user on the flow they chose.
       navigator.push(
@@ -113,27 +115,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     }
   }
 
-  /// Recovery on a new device: sign in with Google so the person lands back on
-  /// their old account instead of the anonymous one created at launch.
-  Future<void> _restore() async {
-    setState(() {
-      _busy = true;
-      _nameError = null;
-      _codeError = null;
-    });
-    try {
-      await GoogleLink.signIn();
-      // bootstrap and the profile stream take over from here.
-    } on GoogleLinkNotConfigured {
-      if (mounted) showSnack(context, S.googleNotConfigured);
-    } catch (error) {
-      debugPrint('google restore failed: $error');
-      if (mounted) {
-        showSnack(context, '${S.googleFailed} [${googleErrorCode(error)}]');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _savePhone(String uid) async {
+    final raw = _phone.text.trim();
+    if (raw.isEmpty) return;
+    await ref.read(userRepositoryProvider).savePhone(uid, normalizePhone(raw));
   }
 
   Future<void> _create() async {
@@ -274,24 +259,21 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               onPressed: _busy ? null : _create,
               child: const Text(S.createGroup),
             ),
-            if (AppConfig.googleLinkEnabled) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _restore,
-                  icon: const Icon(Icons.account_circle_outlined, size: 20),
-                  label: const Text(S.continueWithGoogle),
-                ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              decoration: const InputDecoration(
+                labelText: S.phoneLabel,
+                hintText: S.phoneHint,
+                hintTextDirection: TextDirection.ltr,
               ),
-              const SizedBox(height: 6),
-              Text(
-                S.googleHint,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
-            const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 6),
+            Text(S.phoneNote, style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 22),
             Text(
               S.anonymousNote,
               textAlign: TextAlign.center,

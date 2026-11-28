@@ -13,7 +13,6 @@ import '../domain/quotes.dart';
 import '../domain/reminder_plan.dart';
 import '../domain/scoring.dart';
 import '../services/reminders.dart';
-import 'challenges_page.dart';
 import 'duty_card.dart';
 import 'create_group_screen.dart';
 import 'join_group_screen.dart';
@@ -28,6 +27,9 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   bool _yesterday = false;
+  final TextEditingController _search = TextEditingController();
+  String _query = '';
+  bool _remainingOnly = false;
 
   /// Scores are mirrored by the client, so a change in how they are computed
   /// (or the maximum being week-wide instead of join-clamped) leaves existing
@@ -215,7 +217,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       confirmLabel: S.dutyDecline,
     );
     if (!ok) return;
-    await ref.read(dutyRepositoryProvider).decline(groupId, date, uid);
+    try {
+      await ref.read(dutyRepositoryProvider).decline(groupId, date, uid);
+    } catch (error) {
+      debugPrint('duty decline failed: $error');
+      if (mounted) {
+        final text = error.toString();
+        showSnack(
+          context,
+          '${S.errorGeneric} [${text.length > 70 ? text.substring(0, 70) : text}]',
+        );
+      }
+    }
   }
 
   /// One card per group that runs the qiyam rotation. The night the duty
@@ -265,6 +278,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             called: calls,
             meUid: uid,
             qiyamMinutes: qiyam.qiyamMinutes,
+            groupName: group.name,
             onMarkCalled: (target, called) => ref
                 .read(dutyRepositoryProvider)
                 .markCalled(group.id, date, target, called: called),
@@ -316,9 +330,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   void _openChallenges() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ChallengesPage()));
+    ref.read(tabIndexProvider.notifier).select(1);
   }
 
   Widget _buildBody(TodayView view, {double bottomPadding = 28}) {
@@ -331,6 +343,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       day: day,
     );
     final checked = view.checkedOn(day);
+    final visible = merged.where((item) {
+      final matches =
+          _query.trim().isEmpty || item.habit.nameAr.contains(_query.trim());
+      final remaining = !checked.contains(item.habit.key);
+      return matches && (!_remainingOnly || remaining);
+    }).toList();
     final completed = merged.where((m) => checked.contains(m.habit.key)).length;
     final groupNames = {for (final g in view.groups) g.id: g.name};
     final allDone = merged.isNotEmpty && completed == merged.length;
@@ -397,29 +415,47 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 body: S.offlineNote,
               ),
             )
-          else
-            for (final slot in DaySlot.values)
-              if (merged.any((m) => m.habit.slot == slot)) ...[
-                SectionLabel(S.slotLabels[slot.name] ?? ''),
-                for (final item in merged.where((m) => m.habit.slot == slot))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: HabitTile(
-                      habit: item.habit,
-                      checked: checked.contains(item.habit.key),
-                      groupLabels: [
-                        for (final id in item.activeGroupIds)
-                          if (groupNames[id] != null) groupNames[id]!,
-                      ],
-                      onTap: () => _toggle(
-                        view,
-                        day,
-                        item.habit.key,
-                        !checked.contains(item.habit.key),
+          else ...[
+            const SizedBox(height: 14),
+            _SearchBar(
+              controller: _search,
+              remainingOnly: _remainingOnly,
+              onQuery: (value) => setState(() => _query = value),
+              onRemaining: (value) => setState(() => _remainingOnly = value),
+            ),
+            const SizedBox(height: 12),
+            if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: EmptyCard(
+                  icon: Icons.search_off_rounded,
+                  title: _remainingOnly ? S.noRemaining : S.noResults,
+                ),
+              )
+            else
+              for (final slot in DaySlot.values)
+                if (visible.any((m) => m.habit.slot == slot)) ...[
+                  SectionLabel(S.slotLabels[slot.name] ?? ''),
+                  for (final item in visible.where((m) => m.habit.slot == slot))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: HabitTile(
+                        habit: item.habit,
+                        checked: checked.contains(item.habit.key),
+                        groupLabels: [
+                          for (final id in item.activeGroupIds)
+                            if (groupNames[id] != null) groupNames[id]!,
+                        ],
+                        onTap: () => _toggle(
+                          view,
+                          day,
+                          item.habit.key,
+                          !checked.contains(item.habit.key),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+          ],
           if (!allDone && merged.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 18),
@@ -641,7 +677,7 @@ class _ChallengeDock extends ConsumerWidget {
                 ),
               ),
               Icon(
-                Icons.chevron_left_rounded,
+                Icons.chevron_right_rounded,
                 size: 20,
                 color: scheme.onSurface.withValues(alpha: 0.35),
               ),
@@ -649,6 +685,86 @@ class _ChallengeDock extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Search and one filter, sitting between the week card and the habits so the
+/// list stays close to the top on a long day.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.remainingOnly,
+    required this.onQuery,
+    required this.onRemaining,
+  });
+
+  final TextEditingController controller;
+  final bool remainingOnly;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<bool> onRemaining;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurface.withValues(alpha: 0.45);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outline.withValues(alpha: 0.8)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, size: 20, color: muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onChanged: onQuery,
+                  textInputAction: TextInputAction.search,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                  decoration: InputDecoration.collapsed(
+                    hintText: S.searchHints,
+                    hintStyle: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                ),
+              ),
+              if (controller.text.isNotEmpty)
+                InkWell(
+                  onTap: () {
+                    controller.clear();
+                    onQuery('');
+                  },
+                  child: Icon(Icons.close_rounded, size: 18, color: muted),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            ChoiceChip(
+              label: const Text(S.filterAll),
+              selected: !remainingOnly,
+              onSelected: (_) => onRemaining(false),
+            ),
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: const Text(S.filterRemaining),
+              selected: remainingOnly,
+              onSelected: (_) => onRemaining(true),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

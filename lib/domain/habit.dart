@@ -27,6 +27,7 @@ class HabitConfig {
     this.remindMinutes,
     this.remindMessage = '',
     this.remindQuoteId = '',
+    this.remindQuoteText = '',
     this.qiyamCallEnabled = false,
     this.qiyamMinutes = 4 * 60,
   });
@@ -58,6 +59,11 @@ class HabitConfig {
 
   /// Id from [reminderQuotes], or empty for none.
   final String remindQuoteId;
+
+  /// Free text the admin writes, verbatim (verse or hadith with its source).
+  /// Takes precedence over [remindQuoteId], which stays for habits saved before
+  /// the editor switched to an input.
+  final String remindQuoteText;
 
   /// Only meaningful on the qiyam habit: rotate one caller per night who phones
   /// the rest of the group before qiyam.
@@ -109,6 +115,7 @@ class HabitConfig {
     bool clearReminder = false,
     String? remindMessage,
     String? remindQuoteId,
+    String? remindQuoteText,
     bool? qiyamCallEnabled,
     int? qiyamMinutes,
   }) {
@@ -128,6 +135,7 @@ class HabitConfig {
           : (remindMinutes ?? this.remindMinutes),
       remindMessage: remindMessage ?? this.remindMessage,
       remindQuoteId: remindQuoteId ?? this.remindQuoteId,
+      remindQuoteText: remindQuoteText ?? this.remindQuoteText,
       qiyamCallEnabled: qiyamCallEnabled ?? this.qiyamCallEnabled,
       qiyamMinutes: qiyamMinutes ?? this.qiyamMinutes,
     );
@@ -147,6 +155,7 @@ class HabitConfig {
     'remindMinutes': remindMinutes,
     'remindMessage': remindMessage,
     'remindQuoteId': remindQuoteId,
+    'remindQuoteText': remindQuoteText,
     'qiyamCallEnabled': qiyamCallEnabled,
     'qiyamMinutes': qiyamMinutes,
   };
@@ -178,6 +187,7 @@ class HabitConfig {
       remindMinutes: (map['remindMinutes'] as num?)?.toInt(),
       remindMessage: map['remindMessage'] as String? ?? '',
       remindQuoteId: map['remindQuoteId'] as String? ?? '',
+      remindQuoteText: map['remindQuoteText'] as String? ?? '',
       qiyamCallEnabled: map['qiyamCallEnabled'] as bool? ?? false,
       qiyamMinutes: (map['qiyamMinutes'] as num?)?.toInt() ?? 4 * 60,
     );

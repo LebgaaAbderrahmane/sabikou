@@ -36,7 +36,7 @@ class S {
   static const weekPointsLabel = 'نقاط الأسبوع';
   static const pointsUnit = 'نقطة';
   static const ofMax = 'من';
-  static const allDone = 'أتممت عادات اليوم';
+  static const allDone = 'أتممت عادات/عبادات اليوم';
   static const nothingToday = 'لا عبادات لهذا اليوم';
   static const backfillTitle = 'أمس';
   static const offlineNote = 'يمكنك التسجيل بدون إنترنت، وسيُحفظ عند الاتصال.';
@@ -54,9 +54,14 @@ class S {
   static const groupNameHint = 'مثال: أصحاب الخير';
   static const weekStart = 'بداية الأسبوع';
   static const habitsTitle = 'عادات / عبادات';
+  static const searchHints = 'ابحث عن عادة/عبادة';
+  static const filterAll = 'الكل';
+  static const filterRemaining = 'المتبقية';
+  static const noResults = 'لا نتائج';
+  static const noRemaining = 'أتممت كل ما يظهر';
   static const habitsSub =
       'اختر ما تتابعونه في هذه المجموعة، ويمكنك تعديل أي عادة قبل الإنشاء.';
-  static const addCustomHabit = 'أضف عادة خاصة';
+  static const addCustomHabit = 'أضف عادة/عبادة خاصة';
   static const customHabitHint = 'مثال: الاتصال بالجدة';
   static const create = 'إنشاء';
   static const groupCreated = 'تم إنشاء المجموعة';
@@ -105,11 +110,11 @@ class S {
   static const weekStartNote = 'تغيير بداية الأسبوع يبدأ من الأسبوع القادم.';
 
   // Habits editing
-  static const habitName = 'اسم العادة';
+  static const habitName = 'اسم العادة/العبادة';
   static const habitNote = 'تفاصيل (اختياري)';
   static const habitNoteHint = 'مثال: صفحة واحدة بعد الفجر';
   static const newHabit = 'عادة جديدة';
-  static const newCustomHabit = 'عادة خاصة';
+  static const newCustomHabit = 'عادة/عبادة خاصة';
   static const newCustomHabitSub = 'الاسم، التفاصيل، التكرار ووقت اليوم';
   static const pickOneDay = 'اختر يوماً واحداً على الأقل';
   static const reminderSection = 'تذكير المجموعة';
@@ -118,6 +123,7 @@ class S {
   static const reminderMessage = 'رسالة التذكير';
   static const reminderMessageHint = 'مثال: لا تنسَ وردك اليوم';
   static const reminderQuote = 'آية أو حديث (اختياري)';
+  static const reminderQuoteHint = 'اكتب النص كما هو، ويُفضّل مع مصدره';
   static const reminderQuoteNone = 'بدون';
   static const weeklyHint =
       'تُحتسب مرة واحدة في الأسبوع، ويظهر زرّها حتى تُنجز.';
@@ -133,7 +139,7 @@ class S {
   static const cancel = 'إلغاء';
   static const delete = 'حذف';
   static const habitLimit = 'الحد الأقصى 20 عبادة للمجموعة.';
-  static const customLimit = 'الحد الأقصى 8 عادات خاصة.';
+  static const customLimit = 'الحد الأقصى 8 عادات/عبادات خاصة.';
   static const removeHabitConfirm =
       'إزالة العادة من المجموعة؟ تبقى التسجيلات السابقة.';
 
@@ -152,6 +158,11 @@ class S {
   static const googleLinkBtn = 'الربط بجوجل';
   static const googleLinked = 'حسابك مرتبط بجوجل';
   static const continueWithGoogle = 'المتابعة بجوجل';
+  static const secureAccountNote =
+      'الدخول بجوجل يحفظ بياناتك، ويؤكد بريدك دون خطوات إضافية.';
+  static const emailVerified = 'بريد موثّق عبر جوجل';
+  static const phoneSaved = 'يظهر رقمك لأعضاء مجموعاتك';
+  static const editInfo = 'تعديل الاسم والرقم';
   static const googleHint =
       'إن كان لديك حساب سابق سنستعيده، وإن لم يكن سننشئ حساباً جديداً.';
   static const googleSwitchTitle = 'هذا الحساب له بيانات سابقة';

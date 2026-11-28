@@ -20,6 +20,7 @@ class DutyCard extends StatefulWidget {
     required this.called,
     required this.meUid,
     required this.qiyamMinutes,
+    required this.groupName,
     required this.onMarkCalled,
     required this.onDecline,
   });
@@ -29,6 +30,7 @@ class DutyCard extends StatefulWidget {
   final Set<String> called;
   final String meUid;
   final int qiyamMinutes;
+  final String groupName;
   final void Function(String uid, bool called) onMarkCalled;
   final VoidCallback onDecline;
 
@@ -211,13 +213,8 @@ class _DutyCardState extends State<DutyCard> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 4),
             Text(
-              mine
-                  ? '${widget.called.length} ${S.dutyOf} '
-                        '${list.where((m) => m.phone.isNotEmpty).length}'
-                  : caller.phone.isEmpty
-                  ? S.dutyNoPhone
-                  : caller.phone,
-              textDirection: mine ? null : TextDirection.ltr,
+              '${widget.groupName} · '
+              '${mine ? '${widget.called.length} ${S.dutyOf} ${list.where((m) => m.phone.isNotEmpty).length}' : (caller.phone.isEmpty ? S.dutyNoPhone : caller.phone)}',
               style: Theme.of(context).textTheme.labelSmall,
             ),
             if (mine && !_expanded) ...[

@@ -1,21 +1,25 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/strings.dart';
+import '../data/providers.dart';
+import 'challenges_page.dart';
 import 'groups_screen.dart';
 import 'profile_screen.dart';
 import 'today_screen.dart';
 import 'update_prompt.dart';
 
-class AppShell extends StatefulWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
-  int _tab = 0;
+class _AppShellState extends ConsumerState<AppShell>
+    with WidgetsBindingObserver {
+  static const _challengesTab = 1;
 
   /// Checking on resume matters: the app usually comes back from the background
   /// without a cold start, and an update published in between would otherwise
@@ -53,19 +57,35 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final tab = ref.watch(tabIndexProvider);
     return Scaffold(
       body: IndexedStack(
-        index: _tab,
-        children: const [TodayScreen(), GroupsScreen(), ProfileScreen()],
+        index: tab,
+        children: const [
+          TodayScreen(),
+          ChallengesPage(),
+          GroupsScreen(),
+          ProfileScreen(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
+        selectedIndex: tab,
+        onDestinationSelected: (index) {
+          if (index == _challengesTab) {
+            // Reaching the tab is also the signal to stop showing the dock.
+          }
+          ref.read(tabIndexProvider.notifier).select(index);
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.check_circle_outline_rounded),
             selectedIcon: Icon(Icons.check_circle_rounded),
             label: S.today,
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.flag_outlined),
+            selectedIcon: Icon(Icons.flag_rounded),
+            label: S.challenges,
           ),
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),

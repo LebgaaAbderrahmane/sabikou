@@ -49,7 +49,11 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
   late final TextEditingController _message = TextEditingController(
     text: widget.initial?.remindMessage ?? '',
   );
-  late String _quoteId = widget.initial?.remindQuoteId ?? '';
+  late final TextEditingController _quote = TextEditingController(
+    text: widget.initial?.remindQuoteText.isNotEmpty == true
+        ? widget.initial!.remindQuoteText
+        : (quoteById(widget.initial?.remindQuoteId)?.text ?? ''),
+  );
   late bool _qiyamEnabled = widget.initial?.qiyamCallEnabled ?? false;
   late int _qiyamMinutes = widget.initial?.qiyamMinutes ?? 4 * 60;
 
@@ -58,6 +62,7 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
     _name.dispose();
     _note.dispose();
     _message.dispose();
+    _quote.dispose();
     super.dispose();
   }
 
@@ -85,7 +90,8 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
         remindMinutes: _remindMinutes,
         clearReminder: _remindMinutes == null,
         remindMessage: _message.text.trim(),
-        remindQuoteId: _quoteId,
+        remindQuoteId: '',
+        remindQuoteText: _quote.text.trim(),
         qiyamCallEnabled: _qiyamEnabled,
         qiyamMinutes: _qiyamMinutes,
       ),
@@ -113,7 +119,6 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final isNew = widget.initial == null;
-    final quote = quoteById(_quoteId);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -312,38 +317,19 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _quoteId,
-              decoration: const InputDecoration(labelText: S.reminderQuote),
-              items: [
-                const DropdownMenuItem<String>(
-                  value: '',
-                  child: Text(S.reminderQuoteNone),
-                ),
-                for (final item in reminderQuotes)
-                  DropdownMenuItem<String>(
-                    value: item.id,
-                    child: Text(item.source),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _quoteId = value ?? ''),
-            ),
-            if (quote != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  '«${quote.text}»',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'AmiriQuran',
-                    fontSize: 15,
-                    height: 1.9,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
+            TextField(
+              controller: _quote,
+              maxLines: 3,
+              minLines: 1,
+              maxLength: 200,
+              textAlign: TextAlign.right,
+              decoration: const InputDecoration(
+                labelText: S.reminderQuote,
+                hintText: S.reminderQuoteHint,
+                counterText: '',
+                alignLabelWithHint: true,
               ),
+            ),
           ],
           const SizedBox(height: 22),
           SizedBox(

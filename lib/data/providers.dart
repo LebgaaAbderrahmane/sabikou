@@ -12,7 +12,6 @@ import '../domain/challenge.dart';
 import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/scoring.dart';
-import '../services/google_link.dart';
 import '../services/reminders.dart';
 
 final dbProvider = Provider<FirebaseFirestore>(
@@ -96,12 +95,9 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
   final signedIn = ref.watch(authUserProvider);
   final user = signedIn.asData?.value ?? auth.currentUser;
 
-  if (user == null) {
-    if (signedIn.isLoading) return;
-    if (GoogleLink.restoring) return;
-    await auth.signInAnonymously();
-    return;
-  }
+  // No anonymous fallback: the app now starts at the Google screen, so a null
+  // user simply means "signed out" and the gate renders SignInScreen.
+  if (user == null) return;
   final repo = ref.watch(userRepositoryProvider);
   await repo.ensureProfile(user.uid);
 
@@ -205,6 +201,19 @@ class MinuteNotifier extends Notifier<int> {
 
 final minuteTickProvider = NotifierProvider<MinuteNotifier, int>(
   MinuteNotifier.new,
+);
+
+/// Which bottom tab is showing. Extracted so the challenge dock on اليوم can
+/// switch to the challenges tab instead of pushing a second copy of the page.
+class TabIndexNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void select(int index) => state = index;
+}
+
+final tabIndexProvider = NotifierProvider<TabIndexNotifier, int>(
+  TabIndexNotifier.new,
 );
 
 /// A challenge that is open right now, with the group that owns it.

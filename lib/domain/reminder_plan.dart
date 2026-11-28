@@ -15,7 +15,11 @@ List<DateTime> nextHabitReminders({
   int lookAheadDays = 21,
 }) {
   final times = <DateTime>[];
-  for (var offset = 0; offset <= lookAheadDays && times.length < count; offset++) {
+  for (
+    var offset = 0;
+    offset <= lookAheadDays && times.length < count;
+    offset++
+  ) {
     final at = DateTime(
       now.year,
       now.month,
@@ -31,15 +35,18 @@ List<DateTime> nextHabitReminders({
 }
 
 /// What one habit reminder should say.
-String reminderBody({
-  required HabitConfig habit,
-  required ReminderQuote? quote,
-}) {
+String reminderBody({required HabitConfig habit, ReminderQuote? quote}) {
+  final written = habit.remindQuoteText.trim();
+  final extra = written.isNotEmpty
+      ? written
+      : quote == null
+      ? ''
+      : '${quote.text}\n${quote.source}';
   final parts = <String>[
     habit.remindMessage.trim().isEmpty
         ? 'حان وقت ${habit.nameAr}'
         : habit.remindMessage.trim(),
-    if (quote != null) '${quote.text}\n${quote.source}',
+    if (extra.isNotEmpty) extra,
   ];
   return parts.join('\n\n');
 }
