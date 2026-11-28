@@ -161,38 +161,50 @@ class _ChallengeCardState extends State<ChallengeCard> {
               const SizedBox(height: 12),
             Row(
               children: [
-                if (challenge.target <= 1)
+                if (challenge.target <= 1 && done) ...[
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: AppColors.gold,
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
-                    child: done
-                        ? Row(
-                            children: [
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                size: 18,
-                                color: AppColors.gold,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                S.challengeDone,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: AppColors.gold,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                              const Spacer(),
-                              TextButton(
-                                onPressed: widget.onReset,
-                                child: const Text(S.reset),
-                              ),
-                            ],
-                          )
-                        : FilledButton(
-                            onPressed: () => widget.onIncrement(1),
-                            child: const Text(S.challengeMarkDone),
-                          ),
-                  )
-                else
+                    child: Text(
+                      S.challengeDone,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.gold,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: widget.onReset,
+                    child: const Text(S.reset),
+                  ),
+                ] else if (challenge.target <= 1)
+                  FilledButton(
+                    onPressed: () => widget.onIncrement(1),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      textStyle: const TextStyle(
+                        fontFamily: 'IBMPlexSansArabic',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(S.challengeMarkDone),
+                  ),
+                if (challenge.target <= 1 && !done) ...[
+                  const Spacer(),
+                  Text(
+                    '${S.challengeCompletedBy} ${widget.completedMembers}',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ] else if (challenge.target > 1)
                   Expanded(
                     child: Text(
                       widget.completedMembers == 0
@@ -200,11 +212,6 @@ class _ChallengeCardState extends State<ChallengeCard> {
                           : '${S.challengeCompletedBy} ${widget.completedMembers}',
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
-                  ),
-                if (challenge.target <= 1 && !done)
-                  Text(
-                    '${S.challengeCompletedBy} ${widget.completedMembers}',
-                    style: Theme.of(context).textTheme.labelSmall,
                   ),
               ],
             ),

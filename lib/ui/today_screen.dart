@@ -241,7 +241,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     for (final group in view.groups) {
       final qiyam = group.habits['qiyam'];
       if (qiyam == null || !qiyam.qiyamCallEnabled || qiyam.isRetired) continue;
-
       final nightDay = nightDayFor(now: now, qiyamMinutes: qiyam.qiyamMinutes);
       final date = Dates.iso(nightDay);
       final members =
@@ -280,6 +279,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               .read(dutyRepositoryProvider)
               .markCalled(group.id, date, target, called: called),
           onDecline: () => _declineDuty(group.id, date, uid),
+          embedded: true,
         ),
       );
     }
@@ -289,27 +289,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       return [
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: cardsWidgets.first,
+          child: Card(child: cardsWidgets.first),
         ),
       ];
     }
-    final width = MediaQuery.sizeOf(context).width * 0.86;
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final card in cardsWidgets)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 12),
-                  child: SizedBox(width: width, child: card),
-                ),
-            ],
-          ),
-        ),
+        child: _DutyCarousel(children: cardsWidgets),
       ),
     ];
   }
@@ -596,6 +583,106 @@ class _ProgressCard extends StatelessWidget {
   }
 }
 
+/// Several groups' qiyam cards share one surface, paged sideways, with dots
+/// showing how many there are and which one is in view.
+class _DutyCarousel extends StatefulWidget {
+  const _DutyCarousel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  State<_DutyCarousel> createState() => _DutyCarouselState();
+}
+
+class _DutyCarouselState extends State<_DutyCarousel> {
+  final ScrollController _scroll = ScrollController();
+  int _page = 0;
+  double _step = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final page = (_scroll.offset / _step).round().clamp(
+      0,
+      widget.children.length - 1,
+    );
+    if (page != _page) setState(() => _page = page);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 8.0;
+          final width = constraints.maxWidth * 0.92;
+          _step = width + gap;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 2),
+              SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < widget.children.length; i++)
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: i == widget.children.length - 1 ? 0 : gap,
+                        ),
+                        child: SizedBox(
+                          width: width,
+                          child: widget.children[i],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < widget.children.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == _page ? 7 : 5,
+                        height: i == _page ? 7 : 5,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: i == _page
+                              ? scheme.primary
+                              : scheme.onSurface.withValues(alpha: 0.18),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// The only trace of challenges on Today: a small floating entry point that
 /// carries the nearest deadline and the person's own progress.
 class _ChallengeDock extends ConsumerWidget {
@@ -708,9 +795,7 @@ class _ChallengeDock extends ConsumerWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: (done ? AppColors.gold : scheme.primary).withValues(
-                      alpha: 0.10,
-                    ),
+                    color: onDock.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -718,15 +803,15 @@ class _ChallengeDock extends ConsumerWidget {
                     style: TextStyle(
                       fontFamily: 'IBMPlexSansArabic',
                       fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: done ? AppColors.gold : scheme.primary,
+                      fontWeight: FontWeight.w700,
+                      color: done ? const Color(0xFF8A6D2F) : scheme.primary,
                     ),
                   ),
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
                   size: 20,
-                  color: scheme.onSurface.withValues(alpha: 0.35),
+                  color: onDock.withValues(alpha: 0.7),
                 ),
               ],
             ),
@@ -755,45 +840,43 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final muted = scheme.onSurface.withValues(alpha: 0.45);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(Icons.search_rounded, size: 22, color: scheme.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                onChanged: onQuery,
-                textInputAction: TextInputAction.search,
-                style: Theme.of(context).textTheme.bodyMedium,
-                decoration: InputDecoration(
-                  hintText: S.searchHints,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  filled: false,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                  hintStyle: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: muted),
-                ),
-              ),
+        TextField(
+          controller: controller,
+          onChanged: onQuery,
+          textInputAction: TextInputAction.search,
+          style: Theme.of(context).textTheme.bodyMedium,
+          decoration: InputDecoration(
+            hintText: S.searchHints,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 4,
+              vertical: 13,
             ),
-            if (controller.text.isNotEmpty)
-              InkWell(
-                onTap: () {
-                  controller.clear();
-                  onQuery('');
-                },
-                child: Icon(Icons.close_rounded, size: 18, color: muted),
-              ),
-          ],
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 21,
+              color: scheme.primary,
+            ),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 44,
+              minHeight: 0,
+            ),
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : IconButton(
+                    onPressed: () {
+                      controller.clear();
+                      onQuery('');
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    visualDensity: VisualDensity.compact,
+                  ),
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(
           children: [
             ChoiceChip(

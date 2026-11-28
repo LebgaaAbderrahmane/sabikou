@@ -23,6 +23,7 @@ class DutyCard extends StatefulWidget {
     required this.groupName,
     required this.onMarkCalled,
     required this.onDecline,
+    this.embedded = false,
   });
 
   final List<Member> members;
@@ -33,6 +34,9 @@ class DutyCard extends StatefulWidget {
   final String groupName;
   final void Function(String uid, bool called) onMarkCalled;
   final VoidCallback onDecline;
+
+  /// Draws without its own card surface so several groups can share one.
+  final bool embedded;
 
   @override
   State<DutyCard> createState() => _DutyCardState();
@@ -173,141 +177,139 @@ class _DutyCardState extends State<DutyCard> with WidgetsBindingObserver {
         ? (widget.members.where((m) => m.uid != widget.meUid).toList())
         : const <Member>[];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.phone_in_talk_outlined,
+                  size: 17,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  mine ? S.dutyMine : '${S.dutyOther} ${caller.displayName}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text(
+                _clock(widget.qiyamMinutes),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${widget.groupName} · '
+            '${mine ? '${widget.called.length} ${S.dutyOf} ${list.where((m) => m.phone.isNotEmpty).length}' : (caller.phone.isEmpty ? S.dutyNoPhone : caller.phone)}',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          if (mine && !_expanded) ...[
+            _nextCall(context, list),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _expanded = true),
+                icon: const Icon(Icons.list_rounded, size: 16),
+                label: const Text(S.dutyShowAll),
+              ),
+            ),
+          ],
+          if (mine && _expanded) ...[
+            const SizedBox(height: 8),
+            for (final member in list)
+              Builder(
+                builder: (context) {
+                  final called = widget.called.contains(member.uid);
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      children: [
+                        AvatarCircle(
+                          name: member.displayName,
+                          avatar: member.avatar,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                member.displayName,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              if (member.phone.isNotEmpty)
+                                Text(
+                                  member.phone,
+                                  textDirection: TextDirection.ltr,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (member.phone.isEmpty)
+                          Text(
+                            S.dutyNoPhone,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          )
+                        else if (called)
+                          TextButton.icon(
+                            onPressed: () =>
+                                widget.onMarkCalled(member.uid, false),
+                            icon: const Icon(
+                              Icons.check_circle_rounded,
+                              size: 18,
+                              color: AppColors.gold,
+                            ),
+                            label: const Text(S.dutyCalled),
+                          )
+                        else
+                          IconButton.filledTonal(
+                            onPressed: () => _call(member),
+                            icon: const Icon(Icons.call_rounded, size: 18),
+                            tooltip: S.dutyCall,
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            const SizedBox(height: 4),
             Row(
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.phone_in_talk_outlined,
-                    size: 17,
-                    color: scheme.primary,
-                  ),
+                TextButton(
+                  onPressed: () => setState(() => _expanded = false),
+                  child: const Text(S.dutyCollapse),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    mine ? S.dutyMine : '${S.dutyOther} ${caller.displayName}',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                Text(
-                  _clock(widget.qiyamMinutes),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                const Spacer(),
+                TextButton(
+                  onPressed: widget.onDecline,
+                  child: const Text(S.dutyDecline),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${widget.groupName} · '
-              '${mine ? '${widget.called.length} ${S.dutyOf} ${list.where((m) => m.phone.isNotEmpty).length}' : (caller.phone.isEmpty ? S.dutyNoPhone : caller.phone)}',
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-            if (mine && !_expanded) ...[
-              _nextCall(context, list),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _expanded = true),
-                  icon: const Icon(Icons.list_rounded, size: 16),
-                  label: const Text(S.dutyShowAll),
-                ),
-              ),
-            ],
-            if (mine && _expanded) ...[
-              const SizedBox(height: 8),
-              for (final member in list)
-                Builder(
-                  builder: (context) {
-                    final called = widget.called.contains(member.uid);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          AvatarCircle(
-                            name: member.displayName,
-                            avatar: member.avatar,
-                            size: 32,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  member.displayName,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                                if (member.phone.isNotEmpty)
-                                  Text(
-                                    member.phone,
-                                    textDirection: TextDirection.ltr,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelSmall,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (member.phone.isEmpty)
-                            Text(
-                              S.dutyNoPhone,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            )
-                          else if (called)
-                            TextButton.icon(
-                              onPressed: () =>
-                                  widget.onMarkCalled(member.uid, false),
-                              icon: const Icon(
-                                Icons.check_circle_rounded,
-                                size: 18,
-                                color: AppColors.gold,
-                              ),
-                              label: const Text(S.dutyCalled),
-                            )
-                          else
-                            IconButton.filledTonal(
-                              onPressed: () => _call(member),
-                              icon: const Icon(Icons.call_rounded, size: 18),
-                              tooltip: S.dutyCall,
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  TextButton(
-                    onPressed: () => setState(() => _expanded = false),
-                    child: const Text(S.dutyCollapse),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: widget.onDecline,
-                    child: const Text(S.dutyDecline),
-                  ),
-                ],
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
+
+    return widget.embedded ? body : Card(child: body);
   }
 }
