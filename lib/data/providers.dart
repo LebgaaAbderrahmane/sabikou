@@ -116,11 +116,24 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
   final repo = ref.watch(userRepositoryProvider);
   await repo.ensureProfile(user.uid);
 
+  final profile = await repo.fetch(user.uid);
+
+  // Lifetime totals and badges are derived from history. Once per day is
+  // enough; run it in the background so the gate never waits on a history scan.
+  if (profile.statsDay != Dates.iso(Dates.today())) {
+    unawaited(() async {
+      try {
+        await repo.refreshRewards(user.uid);
+      } catch (error) {
+        debugPrint('reward refresh failed: $error');
+      }
+    }());
+  }
+
   // Re-arm the daily reminder on every launch. Android drops scheduled alarms
   // when the phone reboots or the app is updated, and the setting lives in the
   // profile, so launch is the reliable moment to reconcile the two.
   if (kIsWeb) return;
-  final profile = await repo.fetch(user.uid);
   if (profile.remindersOn) {
     await Reminders.schedule(profile.reminderMinutes);
   } else {

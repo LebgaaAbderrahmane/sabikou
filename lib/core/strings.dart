@@ -146,6 +146,21 @@ class S {
   // Profile
   static const name = 'الاسم';
   static const avatar = 'اللون';
+  static const customColor = 'لون مخصص';
+  static const badges = 'الأوسمة';
+  static const levelLabel = 'المستوى';
+  static const pointsToNext = 'نقطة للمستوى القادم';
+  static const topLevel = 'أعلى مستوى';
+  static const totalPointsLabel = 'مجموع النقاط';
+
+  /// Streaks read badly with a bare number, so give Arabic its three forms.
+  static String streakDays(int count) {
+    if (count == 1) return 'يوم واحد متتالٍ';
+    if (count == 2) return 'يومان متتاليان';
+    if (count <= 10) return '$count أيام متتالية';
+    return '$count يوماً متتالياً';
+  }
+
   static const reminders = 'التذكير اليومي';
   static const reminderOn = 'مفعّل';
   static const reminderOff = 'مغلق';
@@ -159,7 +174,6 @@ class S {
   static const googleLinked = 'حسابك مرتبط بجوجل';
   static const continueWithGoogle = 'المتابعة بجوجل';
   static const changeAccount = 'تغيير الحساب';
-  static const signedInAs = 'الحساب';
   static const secureAccountNote =
       'الدخول بجوجل يحفظ بياناتك، ويؤكد بريدك دون خطوات إضافية.';
   static const emailVerified = 'بريد موثّق عبر جوجل';

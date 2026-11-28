@@ -195,6 +195,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                     AvatarCircle(
                       name: member.displayName,
                       avatar: member.avatar,
+                      color: member.avatarColor,
                       size: 32,
                     ),
                     const SizedBox(width: 10),
@@ -420,6 +421,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                     leading: AvatarCircle(
                       name: member.displayName,
                       avatar: member.avatar,
+                      color: member.avatarColor,
                       size: 34,
                     ),
                     title: Row(

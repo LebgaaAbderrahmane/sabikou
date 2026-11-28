@@ -53,12 +53,12 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
     final weekStart = currentWeek - _weekOffset * 7;
 
     final members =
-        ref.watch(membersProvider(group.id)).asData?.value ??
-        const <Member>[];
+        ref.watch(membersProvider(group.id)).asData?.value ?? const <Member>[];
     final storedScores =
-        ref.watch(
-              scoresProvider((groupId: group.id, weekStart: weekStart)),
-            ).asData?.value ??
+        ref
+            .watch(scoresProvider((groupId: group.id, weekStart: weekStart)))
+            .asData
+            ?.value ??
         const <String, WeekScore>{};
     final uid = ref.watch(uidProvider);
 
@@ -96,7 +96,10 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
       if (member.uid == uid && member.isAdmin) isAdmin = true;
     }
 
-    final groupTotal = ranked.fold<int>(0, (sum, item) => sum + item.score.total);
+    final groupTotal = ranked.fold<int>(
+      0,
+      (sum, item) => sum + item.score.total,
+    );
     final nobodyScored = ranked.every((item) => item.score.total == 0);
 
     return Scaffold(
@@ -331,6 +334,7 @@ class _MemberRow extends StatelessWidget {
                   AvatarCircle(
                     name: member.displayName,
                     avatar: member.avatar,
+                    color: member.avatarColor,
                     size: 38,
                   ),
                   const SizedBox(width: 12),
@@ -453,9 +457,7 @@ class _MemberRow extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   habit.nameAr,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.bodyMedium,
+                                  style: Theme.of(context).textTheme.bodyMedium,
                                 ),
                               ),
                               Text(

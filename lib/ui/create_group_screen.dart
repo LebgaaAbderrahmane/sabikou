@@ -93,6 +93,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
             uid: uid,
             displayName: me.displayName,
             avatar: me.avatar,
+            avatarColor: me.avatarColor,
             name: name,
             weekStartDay: _weekStart,
             habits: habits,

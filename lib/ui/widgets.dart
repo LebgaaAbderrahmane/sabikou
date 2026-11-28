@@ -41,29 +41,34 @@ class AvatarCircle extends StatelessWidget {
     super.key,
     required this.name,
     required this.avatar,
+    this.color = 0,
     this.size = 36,
     this.highlight = false,
   });
 
   final String name;
   final int avatar;
+
+  /// A custom ARGB colour, or zero to use the preset indexed by [avatar].
+  final int color;
+
   final double size;
   final bool highlight;
 
+  Color get _color => color != 0 ? Color(color) : AppColors.avatarOf(avatar);
+
   @override
   Widget build(BuildContext context) {
-    final color = AppColors.avatarOf(avatar);
+    final ink = _color;
     final letter = name.trim().isEmpty ? '؟' : name.trim().characters.first;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: ink.withValues(alpha: 0.14),
         shape: BoxShape.circle,
-        border: highlight
-            ? Border.all(color: AppColors.gold, width: 2)
-            : null,
+        border: highlight ? Border.all(color: AppColors.gold, width: 2) : null,
       ),
       child: Text(
         letter,
@@ -71,7 +76,7 @@ class AvatarCircle extends StatelessWidget {
           fontFamily: 'IBMPlexSansArabic',
           fontSize: size * 0.42,
           fontWeight: FontWeight.w600,
-          color: color,
+          color: ink,
         ),
       ),
     );
@@ -94,7 +99,9 @@ class SectionLabel extends StatelessWidget {
             child: Text(
               text,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -328,7 +335,9 @@ class HabitTile extends StatelessWidget {
                       Text(
                         habit.nameAr,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: checked ? FontWeight.w600 : FontWeight.w400,
+                          fontWeight: checked
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           color: checked
                               ? scheme.onSurface
                               : scheme.onSurface.withValues(alpha: 0.9),
@@ -366,11 +375,7 @@ class HabitTile extends StatelessWidget {
 }
 
 class AsyncErrorView extends StatelessWidget {
-  const AsyncErrorView({
-    super.key,
-    required this.error,
-    required this.onRetry,
-  });
+  const AsyncErrorView({super.key, required this.error, required this.onRetry});
 
   final Object error;
   final VoidCallback onRetry;
@@ -386,7 +391,9 @@ class AsyncErrorView extends StatelessWidget {
             Icon(
               Icons.cloud_off_outlined,
               size: 40,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 12),
             Text(S.errorGeneric, textAlign: TextAlign.center),

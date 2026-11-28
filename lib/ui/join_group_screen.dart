@@ -46,13 +46,12 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
             uid: uid,
             displayName: me.displayName,
             avatar: me.avatar,
+            avatarColor: me.avatarColor,
             code: code,
           );
       if (!mounted) return;
       await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => GroupScreen(groupId: groupId),
-        ),
+        MaterialPageRoute<void>(builder: (_) => GroupScreen(groupId: groupId)),
       );
     } on JoinException catch (exception) {
       if (!mounted) return;
@@ -78,10 +77,7 @@ class _JoinGroupScreenState extends ConsumerState<JoinGroupScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
         children: [
-          Text(
-            S.codeLabel,
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
+          Text(S.codeLabel, style: Theme.of(context).textTheme.labelMedium),
           const SizedBox(height: 10),
           TextField(
             controller: _code,

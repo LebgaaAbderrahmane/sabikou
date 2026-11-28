@@ -11,15 +11,26 @@ class UserProfile {
     required this.uid,
     this.displayName = '',
     this.avatar = 0,
+    this.avatarColor = 0,
     this.phone = '',
     this.remindersOn = false,
     this.reminderMinutes = 20 * 60,
     this.joinedAt = const <String, String>{},
+    this.totalPoints = 0,
+    this.daysTouched = 0,
+    this.currentStreak = 0,
+    this.bestStreak = 0,
+    this.statsDay = '',
+    this.badges = const <String>[],
   });
 
   final String uid;
   final String displayName;
   final int avatar;
+
+  /// A chosen background colour as a raw ARGB int. Zero means "use the preset
+  /// indexed by [avatar]", so profiles written before the picker keep working.
+  final int avatarColor;
 
   /// With country code, e.g. +213555123456. Optional; visible to the groups
   /// the person belongs to, and used for the qiyam call rotation.
@@ -30,6 +41,18 @@ class UserProfile {
   final int reminderMinutes;
   final Map<String, String> joinedAt;
 
+  /// Lifetime totals, recomputed at most once a day from the day documents.
+  final int totalPoints;
+  final int daysTouched;
+  final int currentStreak;
+  final int bestStreak;
+
+  /// The day these totals were last recomputed, ISO. Empty for a new profile.
+  final String statsDay;
+
+  /// Permanent achievement ids earned so far.
+  final List<String> badges;
+
   bool get hasName => displayName.trim().isNotEmpty;
 
   int? joinedDay(String groupId) => Dates.parseIso(joinedAt[groupId]);
@@ -37,19 +60,28 @@ class UserProfile {
   Map<String, dynamic> toMap() => {
     'displayName': displayName,
     'avatar': avatar,
+    'avatarColor': avatarColor,
     'phone': phone,
     'remindersOn': remindersOn,
     'reminderMinutes': reminderMinutes,
     'joinedAt': joinedAt,
+    'totalPoints': totalPoints,
+    'daysTouched': daysTouched,
+    'currentStreak': currentStreak,
+    'bestStreak': bestStreak,
+    'statsDay': statsDay,
+    'badges': badges,
     'createdAt': DateTime.now().toUtc().millisecondsSinceEpoch,
   };
 
   factory UserProfile.fromMap(String uid, Map<String, dynamic> map) {
     final rawJoined = map['joinedAt'];
+    final rawBadges = map['badges'];
     return UserProfile(
       uid: uid,
       displayName: map['displayName'] as String? ?? '',
       avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+      avatarColor: (map['avatarColor'] as num?)?.toInt() ?? 0,
       phone: map['phone'] as String? ?? '',
       remindersOn: map['remindersOn'] as bool? ?? false,
       reminderMinutes: (map['reminderMinutes'] as num?)?.toInt() ?? 20 * 60,
@@ -58,12 +90,23 @@ class UserProfile {
           for (final entry in rawJoined.entries)
             entry.key.toString(): entry.value.toString(),
       },
+      totalPoints: (map['totalPoints'] as num?)?.toInt() ?? 0,
+      daysTouched: (map['daysTouched'] as num?)?.toInt() ?? 0,
+      currentStreak: (map['currentStreak'] as num?)?.toInt() ?? 0,
+      bestStreak: (map['bestStreak'] as num?)?.toInt() ?? 0,
+      statsDay: map['statsDay'] as String? ?? '',
+      badges: [
+        if (rawBadges is List)
+          for (final id in rawBadges)
+            if (id is String) id,
+      ],
     );
   }
 
   UserProfile copyWith({
     String? displayName,
     int? avatar,
+    int? avatarColor,
     String? phone,
     bool? remindersOn,
     int? reminderMinutes,
@@ -72,10 +115,17 @@ class UserProfile {
       uid: uid,
       displayName: displayName ?? this.displayName,
       avatar: avatar ?? this.avatar,
+      avatarColor: avatarColor ?? this.avatarColor,
       phone: phone ?? this.phone,
       remindersOn: remindersOn ?? this.remindersOn,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       joinedAt: joinedAt,
+      totalPoints: totalPoints,
+      daysTouched: daysTouched,
+      currentStreak: currentStreak,
+      bestStreak: bestStreak,
+      statsDay: statsDay,
+      badges: badges,
     );
   }
 }
@@ -201,6 +251,7 @@ class Member {
     required this.joinedDay,
     required this.displayName,
     required this.avatar,
+    this.avatarColor = 0,
     this.phone = '',
   });
 
@@ -209,6 +260,7 @@ class Member {
   final int joinedDay;
   final String displayName;
   final int avatar;
+  final int avatarColor;
 
   /// With country code, e.g. +213555123456. Optional; visible to the groups
   /// the person belongs to, and used for the qiyam call rotation.
@@ -223,6 +275,7 @@ class Member {
       joinedDay: Dates.parseIso(map['joinedDate'] as String?) ?? 0,
       displayName: map['displayName'] as String? ?? '',
       avatar: (map['avatar'] as num?)?.toInt() ?? 0,
+      avatarColor: (map['avatarColor'] as num?)?.toInt() ?? 0,
       phone: map['phone'] as String? ?? '',
     );
   }

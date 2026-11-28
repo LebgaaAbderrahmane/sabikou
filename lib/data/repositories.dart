@@ -7,6 +7,7 @@ import '../domain/challenge.dart';
 import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
+import '../domain/rewards.dart';
 import '../domain/scoring.dart';
 
 class Paths {
@@ -79,17 +80,19 @@ class UserRepository {
     await doc(uid).set(UserProfile(uid: uid).toMap());
   }
 
-  /// Saving a name or avatar must be visible in every group immediately, so we
-  /// fan the change out to the member documents the leaderboard reads.
+  /// Saving a name or appearance must be visible in every group immediately, so
+  /// we fan the change out to the member documents the leaderboard reads.
   Future<void> saveIdentity(
     String uid, {
     required String displayName,
     required int avatar,
+    int avatarColor = 0,
   }) async {
     final batch = _db.batch();
     batch.set(doc(uid), {
       'displayName': displayName,
       'avatar': avatar,
+      'avatarColor': avatarColor,
     }, SetOptions(merge: true));
 
     final groups = await _db
@@ -99,11 +102,48 @@ class UserRepository {
     for (final group in groups.docs) {
       batch.set(
         group.reference.collection(Paths.members).doc(uid),
-        {'displayName': displayName, 'avatar': avatar},
+        {
+          'displayName': displayName,
+          'avatar': avatar,
+          'avatarColor': avatarColor,
+        },
         SetOptions(merge: true),
       );
     }
     await batch.commit();
+  }
+
+  /// Recomputes lifetime totals and badges from the person's own day documents.
+  ///
+  /// Reading the whole collection once a day is cheap at this scale and keeps a
+  /// single source of truth: the totals are written absolutely, never
+  /// incremented, so a replayed or duplicated run cannot drift.
+  Future<RewardStats> refreshRewards(String uid, {int? today}) async {
+    final snap = await doc(uid).collection(Paths.days).get();
+    final days = <int, Set<String>>{};
+    for (final dayDoc in snap.docs) {
+      final data = dayDoc.data();
+      final day =
+          (data['day'] as num?)?.toInt() ?? Dates.parseIso(dayDoc.id) ?? 0;
+      if (day == 0) continue;
+      final raw = data['habits'];
+      if (raw is! Map) continue;
+      days[day] = {
+        for (final entry in raw.entries)
+          if (entry.value == true) entry.key.toString(),
+      };
+    }
+
+    final stats = computeRewardStats(days, today: today ?? Dates.today());
+    await doc(uid).set({
+      'totalPoints': stats.totalPoints,
+      'daysTouched': stats.daysTouched,
+      'currentStreak': stats.currentStreak,
+      'bestStreak': stats.bestStreak,
+      'statsDay': Dates.iso(today ?? Dates.today()),
+      'badges': earnedBadges(stats),
+    }, SetOptions(merge: true));
+    return stats;
   }
 
   /// The number is optional, but once set every group the person belongs to can
@@ -288,6 +328,7 @@ class GroupRepository {
     required String uid,
     required String displayName,
     required int avatar,
+    int avatarColor = 0,
     required String name,
     required int weekStartDay,
     required List<HabitConfig> habits,
@@ -320,6 +361,7 @@ class GroupRepository {
       'joinedDate': Dates.iso(today),
       'displayName': displayName,
       'avatar': avatar,
+      'avatarColor': avatarColor,
     });
 
     batch.set(_db.collection(Paths.groupCodes).doc(code), {'gid': groupRef.id});
@@ -336,6 +378,7 @@ class GroupRepository {
     required String uid,
     required String displayName,
     required int avatar,
+    int avatarColor = 0,
     required String code,
   }) async {
     final normalized = normalizeJoinCode(code);
@@ -368,6 +411,7 @@ class GroupRepository {
       'joinedDate': Dates.iso(Dates.today()),
       'displayName': displayName,
       'avatar': avatar,
+      'avatarColor': avatarColor,
     });
     batch.update(groupRef, {
       'memberIds': FieldValue.arrayUnion([uid]),

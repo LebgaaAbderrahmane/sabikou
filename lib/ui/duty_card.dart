@@ -132,7 +132,12 @@ class _DutyCardState extends State<DutyCard> with WidgetsBindingObserver {
       padding: const EdgeInsets.only(top: 10),
       child: Row(
         children: [
-          AvatarCircle(name: next.displayName, avatar: next.avatar, size: 36),
+          AvatarCircle(
+            name: next.displayName,
+            avatar: next.avatar,
+            color: next.avatarColor,
+            size: 36,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -272,6 +277,7 @@ class _DutyCardState extends State<DutyCard> with WidgetsBindingObserver {
                         AvatarCircle(
                           name: member.displayName,
                           avatar: member.avatar,
+                          color: member.avatarColor,
                           size: 32,
                         ),
                         const SizedBox(width: 10),
