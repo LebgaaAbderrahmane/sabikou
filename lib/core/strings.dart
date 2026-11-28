@@ -161,6 +161,13 @@ class S {
   static const secureAccountNote =
       'الدخول بجوجل يحفظ بياناتك، ويؤكد بريدك دون خطوات إضافية.';
   static const emailVerified = 'بريد موثّق عبر جوجل';
+  static const verifyTitle = 'أكّد بريدك';
+  static const verifyBody =
+      'أرسلنا رابط تأكيد إلى بريدك. افتحه ثم اضغط «تحققت»، ولن يُطلب منك مرة أخرى.';
+  static const verifySend = 'أرسل رابط التأكيد';
+  static const verifyCheck = 'تحققت';
+  static const verifySent = 'أُرسل رابط التأكيد إلى بريدك';
+  static const verifyNotYet = 'لم يُؤكَّد البريد بعد. افتح الرابط ثم أعد المحاولة.';
   static const phoneSaved = 'يظهر رقمك لأعضاء مجموعاتك';
   static const editInfo = 'تعديل الاسم والرقم';
   static const googleHint =

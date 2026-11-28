@@ -237,8 +237,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final uid = ref.read(uidProvider);
     if (uid == null) return const [];
     final now = DateTime.now();
-    final cards = <Widget>[];
-
+    final cardsWidgets = <Widget>[];
     for (final group in view.groups) {
       final qiyam = group.habits['qiyam'];
       if (qiyam == null || !qiyam.qiyamCallEnabled || qiyam.isRetired) continue;
@@ -269,25 +268,50 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       );
       if (callerUid.isEmpty) continue;
 
-      cards.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: DutyCard(
-            members: members,
-            callerUid: callerUid,
-            called: calls,
-            meUid: uid,
-            qiyamMinutes: qiyam.qiyamMinutes,
-            groupName: group.name,
-            onMarkCalled: (target, called) => ref
-                .read(dutyRepositoryProvider)
-                .markCalled(group.id, date, target, called: called),
-            onDecline: () => _declineDuty(group.id, date, uid),
-          ),
+      cardsWidgets.add(
+        DutyCard(
+          members: members,
+          callerUid: callerUid,
+          called: calls,
+          meUid: uid,
+          qiyamMinutes: qiyam.qiyamMinutes,
+          groupName: group.name,
+          onMarkCalled: (target, called) => ref
+              .read(dutyRepositoryProvider)
+              .markCalled(group.id, date, target, called: called),
+          onDecline: () => _declineDuty(group.id, date, uid),
         ),
       );
     }
-    return cards;
+
+    if (cardsWidgets.isEmpty) return const [];
+    if (cardsWidgets.length == 1) {
+      return [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: cardsWidgets.first,
+        ),
+      ];
+    }
+    final width = MediaQuery.sizeOf(context).width * 0.86;
+    return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final card in cardsWidgets)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 12),
+                  child: SizedBox(width: width, child: card),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   @override
@@ -416,7 +440,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               ),
             )
           else ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             _SearchBar(
               controller: _search,
               remainingOnly: _remainingOnly,
@@ -602,86 +626,110 @@ class _ChallengeDock extends ConsumerWidget {
     final seconds = first.challenge.secondsLeftAt(DateTime.now()) ?? 0;
     final done = mine >= first.challenge.target;
 
-    return Material(
-      color: scheme.surface,
-      elevation: 6,
-      shadowColor: Colors.black.withValues(alpha: 0.18),
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
+    final onDock = scheme.onPrimary;
+    return Container(
+      decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: (done ? AppColors.gold : scheme.primary).withValues(
-                    alpha: 0.12,
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: done
+              ? [AppColors.gold, AppColors.gold.withValues(alpha: 0.82)]
+              : [scheme.primary, scheme.primary.withValues(alpha: 0.82)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (done ? AppColors.gold : scheme.primary).withValues(
+              alpha: 0.38,
+            ),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: onDock.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  child: Icon(
+                    done ? Icons.verified_rounded : Icons.flag_rounded,
+                    size: 18,
+                    color: onDock,
+                  ),
                 ),
-                child: Icon(
-                  done ? Icons.verified_rounded : Icons.flag_rounded,
-                  size: 18,
-                  color: done ? AppColors.gold : scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      active.length == 1
-                          ? first.challenge.title
-                          : '${S.challenges} · ${active.length}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        active.length == 1
+                            ? first.challenge.title
+                            : '${S.challenges} · ${active.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: onDock,
+                        ),
                       ),
-                    ),
-                    Text(
-                      first.challenge.target > 1
-                          ? '$mine ${S.ofMax} ${first.challenge.target}'
-                          : done
-                          ? S.challengeDone
-                          : S.challengeMarkDone,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: (done ? AppColors.gold : scheme.primary).withValues(
-                    alpha: 0.10,
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  done ? S.challengeFinished : countdownLabel(seconds),
-                  style: TextStyle(
-                    fontFamily: 'IBMPlexSansArabic',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: done ? AppColors.gold : scheme.primary,
+                      Text(
+                        first.challenge.target > 1
+                            ? '$mine ${S.ofMax} ${first.challenge.target}'
+                            : done
+                            ? S.challengeDone
+                            : S.challengeMarkDone,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: onDock.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: scheme.onSurface.withValues(alpha: 0.35),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (done ? AppColors.gold : scheme.primary).withValues(
+                      alpha: 0.10,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    done ? S.challengeFinished : countdownLabel(seconds),
+                    style: TextStyle(
+                      fontFamily: 'IBMPlexSansArabic',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: done ? AppColors.gold : scheme.primary,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurface.withValues(alpha: 0.35),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -711,42 +759,39 @@ class _SearchBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.outline.withValues(alpha: 0.8)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, size: 20, color: muted),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  onChanged: onQuery,
-                  textInputAction: TextInputAction.search,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  decoration: InputDecoration.collapsed(
-                    hintText: S.searchHints,
-                    hintStyle: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: muted),
-                  ),
+        Row(
+          children: [
+            Icon(Icons.search_rounded, size: 22, color: scheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                onChanged: onQuery,
+                textInputAction: TextInputAction.search,
+                style: Theme.of(context).textTheme.bodyMedium,
+                decoration: InputDecoration(
+                  hintText: S.searchHints,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                  hintStyle: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: muted),
                 ),
               ),
-              if (controller.text.isNotEmpty)
-                InkWell(
-                  onTap: () {
-                    controller.clear();
-                    onQuery('');
-                  },
-                  child: Icon(Icons.close_rounded, size: 18, color: muted),
-                ),
-            ],
-          ),
+            ),
+            if (controller.text.isNotEmpty)
+              InkWell(
+                onTap: () {
+                  controller.clear();
+                  onQuery('');
+                },
+                child: Icon(Icons.close_rounded, size: 18, color: muted),
+              ),
+          ],
         ),
         const SizedBox(height: 8),
         Row(

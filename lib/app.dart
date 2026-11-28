@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'data/providers.dart';
 import 'ui/shell.dart';
 import 'ui/sign_in_screen.dart';
+import 'ui/verify_email_screen.dart';
 import 'ui/splash_view.dart';
 import 'ui/welcome_screen.dart';
 
@@ -80,6 +81,15 @@ class _RootGateState extends ConsumerState<_RootGate> {
     final user = auth.asData?.value;
     if (user == null) {
       return const SignInScreen(key: ValueKey('signin'));
+    }
+
+    // Google accounts arrive verified; this guards any other path. Anonymous
+    // sessions have no email and are left alone so legacy users keep working.
+    if (user.email != null && !user.emailVerified) {
+      return VerifyEmailScreen(
+        key: const ValueKey('verify'),
+        email: user.email!,
+      );
     }
 
     final profile = ref.watch(profileProvider);
