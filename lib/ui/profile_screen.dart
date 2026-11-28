@@ -389,7 +389,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               SectionLabel(
                 S.badges,
                 trailing: Text(
-                  '${profile.badges.length} / ${rewardBadgeIds.length}',
+                  '${profile.badges.length} ${S.ofMax} ${rewardBadgeIds.length}',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
               ),
