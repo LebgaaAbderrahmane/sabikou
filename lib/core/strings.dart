@@ -182,6 +182,8 @@ class S {
   static const googleFailed =
       'تعذّر الربط. تأكد من إعدادات جوجل وحاول مرة أخرى.';
   static const googleNotConfigured = 'الربط بجوجل غير مهيّأ في هذا الإصدار.';
+  static const popupBlocked =
+      'المتصفح منع نافذة الدخول. اسمح بالنوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.';
   static const reminderDenied =
       'لم يُمنح إذن الإشعارات. يمكنك تفعيله من إعدادات الهاتف.';
   static const groupsCount = 'مجموعات';

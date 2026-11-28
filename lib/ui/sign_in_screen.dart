@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_config.dart';
 import '../core/strings.dart';
+import '../data/providers.dart';
 import '../services/google_link.dart';
 import 'widgets.dart';
 
@@ -65,8 +66,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
     } on GoogleLinkNotConfigured {
       if (mounted) showSnack(context, S.googleNotConfigured);
     } catch (error) {
-      if (mounted) {
-        showSnack(context, '${S.googleFailed} [${googleErrorCode(error)}]');
+      if (!mounted) return;
+      final code = googleErrorCode(error);
+      if (code == 'auth/popup-blocked') {
+        showSnack(context, S.popupBlocked);
+      } else if (code == 'auth/popup-closed-by-user' ||
+          code == 'auth/cancelled-popup-request') {
+        // A cancelled chooser is not a failure worth shouting about.
+      } else {
+        showSnack(context, '${S.googleFailed} [$code]');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -76,6 +84,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final authError = ref.watch(lastAuthErrorProvider);
     final canAnimate = !MediaQuery.disableAnimationsOf(context);
     const logoSize = 96.0;
     const logoTop = 28.0;
@@ -163,6 +172,51 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.labelSmall,
                         ),
+                        if (authError != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              12,
+                              6,
+                              4,
+                              6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.error.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 16,
+                                  color: scheme.error,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${S.googleFailed} [$authError]',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(color: scheme.error),
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: () => ref
+                                      .read(lastAuthErrorProvider.notifier)
+                                      .set(null),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 16,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: S.ok,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (!AppConfig.googleLinkEnabled)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),

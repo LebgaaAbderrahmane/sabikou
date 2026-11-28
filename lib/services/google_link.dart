@@ -53,12 +53,11 @@ class GoogleLink {
     if (user == null) throw StateError('no_user');
 
     if (kIsWeb) {
-      // google_sign_in's web implementation refuses `authenticate()` outright
-      // ("use renderButton"). Firebase's popup flow reaches Google but the
-      // result never comes back: Google's sign-in pages set COOP, which severs
-      // the opener channel the popup handshake needs. Redirect survives that,
-      // and it is also the only thing iOS Safari allows reliably.
-      await user.linkWithRedirect(GoogleAuthProvider());
+      // A popup keeps the credential in this page's own storage. The redirect
+      // flow hands it back through firebaseapp.com, which browser cookie
+      // partitioning now blocks — the person sees the Google chooser and then
+      // lands back here signed out.
+      await user.linkWithPopup(GoogleAuthProvider());
       return;
     }
 
@@ -77,13 +76,14 @@ class GoogleLink {
   /// existing account instead of linking to a throwaway one.
   static Future<void> signIn() async {
     if (kIsWeb) {
-      // The page navigates away; bootstrap picks the result up on return via
-      // getRedirectResult. No anonymous fallback here — it would create a new
-      // account before the redirect even leaves.
+      // Popup, not redirect: see the note in [link]. Called straight from the
+      // tap handler so Safari still treats it as a user gesture.
+      final provider = GoogleAuthProvider();
       restoring = true;
       try {
         await FirebaseAuth.instance.signOut();
-        await FirebaseAuth.instance.signInWithRedirect(GoogleAuthProvider());
+        await FirebaseAuth.instance.signInWithPopup(provider);
+        await FirebaseAuth.instance.currentUser?.reload();
       } finally {
         restoring = false;
       }

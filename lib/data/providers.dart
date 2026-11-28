@@ -59,6 +59,19 @@ final uidProvider = Provider<String?>(
   (ref) => ref.watch(authUserProvider).asData?.value?.uid,
 );
 
+/// Set when a Google redirect comes back without a usable credential, so the
+/// sign-in screen can say *why* instead of quietly staying put.
+class LastAuthErrorNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? value) => state = value;
+}
+
+final lastAuthErrorProvider = NotifierProvider<LastAuthErrorNotifier, String?>(
+  LastAuthErrorNotifier.new,
+);
+
 /// Signs in anonymously on first launch and guarantees a profile document.
 ///
 /// It watches the auth stream, so a newly created account (for example after
@@ -86,9 +99,11 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
         }
       } else {
         debugPrint('redirect result failed: ${error.code}');
+        ref.read(lastAuthErrorProvider.notifier).set(error.code);
       }
     } catch (error) {
       debugPrint('redirect result failed: $error');
+      ref.read(lastAuthErrorProvider.notifier).set('$error');
     }
   }
 
