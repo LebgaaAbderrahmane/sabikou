@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,6 +122,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     await ref.read(userRepositoryProvider).savePhone(uid, normalizePhone(raw));
   }
 
+  /// A wrong Google account is easy to pick. Signing out drops the person back
+  /// on the chooser before any profile is written, so nothing is orphaned.
+  Future<void> _changeAccount() async {
+    setState(() => _busy = true);
+    try {
+      await FirebaseAuth.instance.signOut();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _create() async {
     final name = _name.text.trim();
     if (!_validName(name)) return;
@@ -151,20 +163,23 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final email = ref.watch(authUserProvider).asData?.value?.email;
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 36, 24, 32),
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: const BrandMark(size: 72),
+            const Center(child: BrandMark(size: 72)),
+            const SizedBox(height: 18),
+            Text(
+              S.appName,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.displaySmall,
             ),
-            const SizedBox(height: 20),
-            Text(S.appName, style: Theme.of(context).textTheme.displaySmall),
             const SizedBox(height: 4),
             Text(
               S.tagline,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: scheme.primary,
                 fontWeight: FontWeight.w500,
@@ -173,11 +188,57 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             const SizedBox(height: 10),
             Text(
               S.welcomeSub,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurface.withValues(alpha: 0.65),
               ),
             ),
-            const SizedBox(height: 28),
+            if (email != null) ...[
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 6, 4),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: scheme.outline.withValues(alpha: 0.8),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.account_circle_outlined,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        email,
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _busy ? null : _changeAccount,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        textStyle: const TextStyle(
+                          fontFamily: 'IBMPlexSansArabic',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text(S.changeAccount),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
 
             TextField(
               controller: _name,
@@ -275,7 +336,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             Text(S.phoneNote, style: Theme.of(context).textTheme.labelSmall),
             const SizedBox(height: 22),
             Text(
-              S.anonymousNote,
+              S.secureAccountNote,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelSmall,
             ),

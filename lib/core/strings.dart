@@ -158,6 +158,8 @@ class S {
   static const googleLinkBtn = 'الربط بجوجل';
   static const googleLinked = 'حسابك مرتبط بجوجل';
   static const continueWithGoogle = 'المتابعة بجوجل';
+  static const changeAccount = 'تغيير الحساب';
+  static const signedInAs = 'الحساب';
   static const secureAccountNote =
       'الدخول بجوجل يحفظ بياناتك، ويؤكد بريدك دون خطوات إضافية.';
   static const emailVerified = 'بريد موثّق عبر جوجل';
@@ -167,7 +169,8 @@ class S {
   static const verifySend = 'أرسل رابط التأكيد';
   static const verifyCheck = 'تحققت';
   static const verifySent = 'أُرسل رابط التأكيد إلى بريدك';
-  static const verifyNotYet = 'لم يُؤكَّد البريد بعد. افتح الرابط ثم أعد المحاولة.';
+  static const verifyNotYet =
+      'لم يُؤكَّد البريد بعد. افتح الرابط ثم أعد المحاولة.';
   static const phoneSaved = 'يظهر رقمك لأعضاء مجموعاتك';
   static const editInfo = 'تعديل الاسم والرقم';
   static const googleHint =

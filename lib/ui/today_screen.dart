@@ -619,22 +619,6 @@ class _DutyCarouselState extends State<_DutyCarousel> {
     if (page != _page) setState(() => _page = page);
   }
 
-  /// Settle on a whole card once the finger lifts, so a page can never rest
-  /// half-in and half-out of the frame.
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification is! ScrollEndNotification) return false;
-    if (!_scroll.hasClients || _step <= 0) return false;
-    final last = widget.children.length - 1;
-    final target = (_scroll.offset / _step).round().clamp(0, last) * _step;
-    if ((target - _scroll.offset).abs() < 0.5) return false;
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -648,19 +632,18 @@ class _DutyCarouselState extends State<_DutyCarousel> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 2),
-              NotificationListener<ScrollNotification>(
-                onNotification: _onScrollNotification,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  scrollDirection: Axis.horizontal,
-                  physics: const ClampingScrollPhysics(),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < widget.children.length; i++)
-                        SizedBox(width: width, child: widget.children[i]),
-                    ],
-                  ),
+              SingleChildScrollView(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                physics: const PageScrollPhysics(
+                  parent: ClampingScrollPhysics(),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < widget.children.length; i++)
+                      SizedBox(width: width, child: widget.children[i]),
+                  ],
                 ),
               ),
               Padding(
