@@ -52,6 +52,14 @@ flutter build apk --release --split-per-abi ${DART_DEFINES[@]+"${DART_DEFINES[@]
 # The web build is the iOS stopgap; it must ship with the same version.
 flutter build web --release --no-wasm-dry-run --pwa-strategy=none ${DART_DEFINES[@]+"${DART_DEFINES[@]}"}
 
+# Flutter's incremental web build can skip re-copying the static files under
+# web/ (the landing page, policies, branding), so copy them explicitly. The
+# generated index.html is excluded: it carries the resolved base href.
+for file in web/*; do
+  [[ "$(basename "$file")" == "index.html" ]] && continue
+  cp -R "$file" build/web/
+done
+
 # Spark forbids serving .apk from Hosting, so the same bytes are served as .dat
 # with an attachment filename; the browser still saves a tappable .apk.
 mkdir -p hosting
