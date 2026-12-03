@@ -13,7 +13,11 @@ them. No billing account is needed.
 3. Cloud Messaging enabled in the Firebase project (it already is if the app
    receives notifications).
 
-## Deploy
+## Deploy with the CLI
+
+Wrangler is Cloudflare's command-line tool (the equivalent of the Firebase
+CLI). `npx wrangler login` opens a browser once to authorize it; it is not the
+same as signing in to the website.
 
 ```bash
 cd server/push-worker
@@ -23,6 +27,17 @@ npx wrangler deploy
 ```
 
 `PROJECT_ID` is already `sabikou-app` in `wrangler.toml`.
+
+## Deploy from the dashboard (no CLI)
+
+1. Workers & Pages → Create → Worker, name it `sabikou-push`, Deploy.
+2. Edit code, replace everything with `src/index.js`, Deploy.
+3. Settings → Variables and Secrets → add a **secret** named `SERVICE_ACCOUNT`
+   containing the Firebase JSON.
+4. Settings → Trigger Events → Cron Triggers → add `* * * * *`.
+5. Deploy, then use Workers Logs while creating a challenge from the app.
+
+The project id defaults to `sabikou-app`, so no variable is needed.
 
 The worker has no public route worth protecting: all the work happens on the
 cron trigger. The `fetch` handler just answers `sabikou push sender`.

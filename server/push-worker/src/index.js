@@ -87,8 +87,12 @@ async function accessToken(env) {
   return cached.token;
 }
 
+// The dashboard deploy path has no wrangler.toml, so the project id falls back
+// to the only project this worker serves.
+const projectId = (env) => env.PROJECT_ID || 'sabikou-app';
+
 const base = (env) =>
-  `https://firestore.googleapis.com/v1/projects/${env.PROJECT_ID}/databases/(default)/documents`;
+  `https://firestore.googleapis.com/v1/projects/${projectId(env)}/databases/(default)/documents`;
 
 async function queryPending(env, token) {
   const response = await fetch(`${base(env)}:runQuery`, {
@@ -148,7 +152,7 @@ async function devicesFor(env, token, uid) {
 
 async function sendOne(env, token, fcmToken, message) {
   const response = await fetch(
-    `https://fcm.googleapis.com/v1/projects/${env.PROJECT_ID}/messages:send`,
+    `https://fcm.googleapis.com/v1/projects/${projectId(env)}/messages:send`,
     {
       method: 'POST',
       headers: {
