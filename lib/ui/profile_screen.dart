@@ -28,6 +28,22 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _busy = false;
+  bool _rewardsRefreshing = false;
+
+  /// A check-in happened since the last totals scan. The badge grid is the
+  /// only place these totals are shown, so the scan runs here instead of on
+  /// every tick.
+  Future<void> _refreshRewardsIfNeeded(UserProfile profile) async {
+    if (!profile.rewardsDirty || _rewardsRefreshing) return;
+    _rewardsRefreshing = true;
+    try {
+      await ref.read(userRepositoryProvider).refreshRewards(profile.uid);
+    } catch (_) {
+      // The next launch retries; nothing here is worth interrupting the user.
+    } finally {
+      _rewardsRefreshing = false;
+    }
+  }
 
   String _timeLabel(int minutes) {
     final hour = minutes ~/ 60;
@@ -274,6 +290,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         data: (profile) {
           if (profile == null) {
             return const Center(child: CircularProgressIndicator());
+          }
+          if (profile.rewardsDirty && !_rewardsRefreshing) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _refreshRewardsIfNeeded(profile),
+            );
           }
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),

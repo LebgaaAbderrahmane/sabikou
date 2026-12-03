@@ -32,7 +32,10 @@ class Tracker {
         .doc(uid);
   }
 
-  Map<int, Set<String>> _weekSlice(Map<int, Set<String>> window, int weekStart) {
+  Map<int, Set<String>> _weekSlice(
+    Map<int, Set<String>> window,
+    int weekStart,
+  ) {
     final slice = <int, Set<String>>{};
     for (var day = weekStart; day <= weekStart + 6; day++) {
       final keys = window[day];
@@ -50,7 +53,10 @@ class Tracker {
   }) {
     final result = <String, ({int weekStart, WeekScore score})>{};
     for (final group in groups) {
-      final weekStart = Dates.weekStart(referenceDay, group.startDayOn(referenceDay));
+      final weekStart = Dates.weekStart(
+        referenceDay,
+        group.startDayOn(referenceDay),
+      );
       result[group.id] = (
         weekStart: weekStart,
         score: computeWeekScore(
@@ -95,16 +101,19 @@ class Tracker {
     if (keys.isEmpty) {
       batch.delete(dayRef);
     } else {
-      batch.set(
-        dayRef,
-        {
-          'day': day,
-          'updatedAt': timestamp,
-          'habits': {habitKey: on ? true : FieldValue.delete()},
-        },
-        SetOptions(merge: true),
-      );
+      batch.set(dayRef, {
+        'day': day,
+        'updatedAt': timestamp,
+        'habits': {habitKey: on ? true : FieldValue.delete()},
+      }, SetOptions(merge: true));
     }
+
+    // Lifetime totals and badges are derived from the day documents. Mark the
+    // profile instead of rescanning the whole history on every tick: the scan
+    // runs when the badge view is opened (or on the next launch).
+    batch.set(_db.collection(Paths.users).doc(uid), {
+      'rewardsDirty': true,
+    }, SetOptions(merge: true));
 
     final today = Dates.today();
     final scores = computeFor(

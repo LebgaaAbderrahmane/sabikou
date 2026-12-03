@@ -1,4 +1,5 @@
 import '../core/dates.dart';
+import 'weight.dart';
 
 /// A group challenge: a recurring, time-boxed intention such as
 /// «الصلاة على النبي ٣٥٠ مرة» every Friday.
@@ -19,6 +20,7 @@ class Challenge {
     this.startWeekday,
     this.endWeekday,
     this.active = true,
+    this.weight = 1,
   });
 
   final String id;
@@ -37,6 +39,10 @@ class Challenge {
   final int endMinutes;
   final bool active;
 
+  /// Points added once, to the week's leaderboard, when the target is reached.
+  /// Set by the group's admin, 1..10.
+  final int weight;
+
   /// The first and last weekday of a continuous window, 1 = Monday … 7 = Sunday.
   ///
   /// Null on the left pair means a challenge written before multi-day windows:
@@ -52,12 +58,23 @@ class Challenge {
   /// How many calendar days the window covers after its first day.
   int get spanLength => spansDays ? (endWeekday! - startWeekday! + 7) % 7 : 0;
 
-  bool runsOn(int day) {
-    if (!active) return false;
+  /// Whether a window covers [day], regardless of the active switch. Scoring
+  /// uses this so switching a challenge off does not erase past points.
+  bool coversDay(int day) {
     if (startWeekday == null || endWeekday == null) {
       return weekdays.contains(Dates.weekday(day));
     }
     return _spanOffset(day) <= spanLength;
+  }
+
+  /// The day an occurrence begins, when scoring a whole week. Only the first
+  /// day of a multi-day occurrence counts, so one window cannot earn twice.
+  bool startsOccurrenceOn(int day) =>
+      coversDay(day) && occurrenceStart(day) == day;
+
+  bool runsOn(int day) {
+    if (!active) return false;
+    return coversDay(day);
   }
 
   int _spanOffset(int day) =>
@@ -195,6 +212,7 @@ class Challenge {
     int? startWeekday,
     int? endWeekday,
     bool? active,
+    int? weight,
   }) {
     return Challenge(
       id: id,
@@ -207,6 +225,7 @@ class Challenge {
       startWeekday: startWeekday ?? this.startWeekday,
       endWeekday: endWeekday ?? this.endWeekday,
       active: active ?? this.active,
+      weight: weight ?? this.weight,
     );
   }
 
@@ -220,6 +239,7 @@ class Challenge {
     if (startWeekday != null) 'startWeekday': startWeekday,
     if (endWeekday != null) 'endWeekday': endWeekday,
     'active': active,
+    'weight': weight,
   };
 
   factory Challenge.fromMap(String id, Map<String, dynamic> map) {
@@ -240,6 +260,7 @@ class Challenge {
       startWeekday: (map['startWeekday'] as num?)?.toInt(),
       endWeekday: (map['endWeekday'] as num?)?.toInt(),
       active: map['active'] as bool? ?? true,
+      weight: clampWeight(map['weight']),
     );
   }
 }

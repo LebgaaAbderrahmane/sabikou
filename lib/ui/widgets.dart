@@ -270,6 +270,34 @@ class GroupChips extends StatelessWidget {
 
 /// A habit row. The whole row is one 56+ px tap target, and the checked state
 /// carries an icon and a filled shape so colour is never the only signal.
+/// A small gold pill showing how much an item is worth.
+class WeightChip extends StatelessWidget {
+  const WeightChip({super.key, required this.weight, this.long = false});
+
+  final int weight;
+
+  /// `+N نقطة` instead of the compact `×N`.
+  final bool long;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        long ? '+${S.weightPoints(weight)}' : '×$weight',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.goldDeep,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 class HabitTile extends StatelessWidget {
   const HabitTile({
     super.key,
@@ -365,6 +393,10 @@ class HabitTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (habit.weight > 1) ...[
+                  const SizedBox(width: 8),
+                  WeightChip(weight: habit.weight),
+                ],
               ],
             ),
           ),
@@ -458,15 +490,16 @@ String weekLabel(int weekStart) => Dates.range(weekStart);
 /// what the week was worth, the score says what the person did.
 int habitMaxForWeek(HabitConfig habit, int weekStart) {
   final last = weekStart + 6;
+  final weight = habit.weight < 1 ? 1 : habit.weight;
   if (habit.frequency == HabitFrequency.weekly) {
     for (var d = weekStart; d <= last; d++) {
-      if (habit.activeOn(d)) return 1;
+      if (habit.activeOn(d)) return weight;
     }
     return 0;
   }
   var max = 0;
   for (var d = weekStart; d <= last; d++) {
-    if (habit.activeOn(d)) max++;
+    if (habit.activeOn(d)) max += weight;
   }
   return max;
 }

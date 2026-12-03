@@ -44,6 +44,7 @@ class MaterialsPage extends ConsumerWidget {
               day: draft.day,
               weekStart: draft.weekStart,
               createdBy: createdBy,
+              weight: draft.weight,
             ),
           );
       if (context.mounted) {
@@ -297,6 +298,7 @@ class _MaterialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final videoId = youTubeVideoId(material.url);
     final doneUids = {
       for (final entry in entries)
         if (entry.materialId == material.id) entry.uid,
@@ -331,6 +333,10 @@ class _MaterialCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (videoId != null) ...[
+              _MaterialThumbnail(videoId: videoId, onTap: onOpen),
+              const SizedBox(height: 12),
+            ],
             Row(
               children: [
                 Container(
@@ -417,13 +423,7 @@ class _MaterialCard extends StatelessWidget {
                   label: const Text(S.materialOpen),
                 ),
                 const Spacer(),
-                Text(
-                  S.materialPoint,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                WeightChip(weight: material.weight, long: true),
                 const SizedBox(width: 8),
                 if (!canTick)
                   done
@@ -469,6 +469,77 @@ class _MaterialCard extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A YouTube frame that makes the material recognisable before opening it.
+/// The image host is the same one YouTube itself serves; anything that fails
+/// falls back to a plain play card instead of a broken image.
+class _MaterialThumbnail extends StatelessWidget {
+  const _MaterialThumbnail({required this.videoId, required this.onTap});
+
+  final String videoId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => Container(
+                color: scheme.surfaceContainerHighest,
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.smart_display_outlined,
+                  size: 34,
+                  color: scheme.onSurface.withValues(alpha: 0.35),
+                ),
+              ),
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return Container(
+                  color: scheme.surfaceContainerHighest,
+                  alignment: Alignment.center,
+                  child: const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                );
+              },
+            ),
+            Center(
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+            ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(onTap: onTap),
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/strings.dart';
 import '../domain/challenge.dart';
+import '../domain/weight.dart';
 
 /// Create or edit a challenge. Shared by the challenges screen so the two can
 /// never drift apart.
@@ -41,6 +42,7 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
   late int _start = widget.initial?.startMinutes ?? 0;
   late int _end = widget.initial?.endMinutes ?? (24 * 60);
   late bool _active = widget.initial?.active ?? true;
+  late int _weight = widget.initial?.weight ?? 1;
   String? _error;
 
   @override
@@ -117,6 +119,7 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
         weekdays: _days,
         startMinutes: _start,
         endMinutes: _end,
+        weight: _weight,
         startWeekday: span.start,
         endWeekday: span.end,
         active: _active,
@@ -183,6 +186,24 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
             controller: _target,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: S.challengeTarget),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            initialValue: _weight,
+            decoration: const InputDecoration(
+              labelText: S.weight,
+              helperText: S.challengeWeightHint,
+            ),
+            items: [
+              for (var weight = minWeight; weight <= maxWeight; weight++)
+                DropdownMenuItem(
+                  value: weight,
+                  child: Text(S.weightPoints(weight)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _weight = value);
+            },
           ),
           const SizedBox(height: 18),
           Text(S.challengeDays, style: Theme.of(context).textTheme.labelMedium),

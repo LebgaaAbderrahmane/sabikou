@@ -218,5 +218,26 @@ void spanTests() {
       expect(span.weekdaysLabel, 'الخميس – الجمعة');
       expect(span.windowLabel, 'من الخميس 5:00 م إلى الجمعة 3:00 م');
     });
+
+    test('a multi-day occurrence starts once, on its first day', () {
+      final thursday = Dates.of(DateTime(2026, 11, 26));
+      final friday = Dates.of(DateTime(2026, 11, 27));
+      expect(span.startsOccurrenceOn(thursday), isTrue);
+      expect(span.startsOccurrenceOn(friday), isFalse);
+      expect(span.coversDay(friday), isTrue);
+    });
+
+    test('switching a challenge off does not erase its scheduled days', () {
+      final off = Challenge(
+        id: 'off',
+        title: 'x',
+        startWeekday: DateTime.thursday,
+        endWeekday: DateTime.friday,
+        active: false,
+      );
+      expect(off.runsOn(Dates.of(DateTime(2026, 11, 26))), isFalse);
+      expect(off.coversDay(Dates.of(DateTime(2026, 11, 26))), isTrue);
+      expect(off.startsOccurrenceOn(Dates.of(DateTime(2026, 11, 26))), isTrue);
+    });
   });
 }

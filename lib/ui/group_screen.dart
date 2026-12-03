@@ -5,6 +5,7 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
+import '../domain/challenge.dart';
 import '../domain/entities.dart';
 import '../domain/material.dart';
 import '../domain/scoring.dart';
@@ -70,13 +71,43 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
         const <MaterialEntry>[];
     final weekMaterials = {
       for (final material in materials)
-        if (material.weekStart == weekStart) material.id,
+        if (material.weekStart == weekStart) material.id: material.weight,
     };
     final bonusByUid = <String, int>{};
     for (final entry in materialEntries) {
-      if (entry.weekStart == weekStart &&
-          weekMaterials.contains(entry.materialId)) {
-        bonusByUid[entry.uid] = (bonusByUid[entry.uid] ?? 0) + 1;
+      final weight = weekMaterials[entry.materialId];
+      if (entry.weekStart != weekStart || weight == null) continue;
+      // Old ticks predate the weight field; they were worth one point.
+      final points = entry.weight > 0 ? entry.weight : weight;
+      bonusByUid[entry.uid] = (bonusByUid[entry.uid] ?? 0) + points;
+    }
+
+    // A challenge adds its weight once, when a member reaches the target in an
+    // occurrence that starts inside this week. Multi-day windows count on
+    // their first day only, so one occurrence cannot score twice.
+    final challenges =
+        ref.watch(challengesProvider(group.id)).asData?.value ??
+        const <Challenge>[];
+    for (final challenge in challenges) {
+      final entries =
+          ref
+              .watch(
+                challengeWeekProvider((
+                  groupId: group.id,
+                  challengeId: challenge.id,
+                  weekStart: weekStart,
+                )),
+              )
+              .asData
+              ?.value ??
+          const <({String uid, String date, int count, int weight})>[];
+      for (final entry in entries) {
+        if (entry.count < challenge.target) continue;
+        final day = Dates.parseIso(entry.date);
+        if (day == null || !challenge.startsOccurrenceOn(day)) continue;
+        if (day < weekStart || day > weekStart + 6) continue;
+        final weight = entry.weight > 0 ? entry.weight : challenge.weight;
+        bonusByUid[entry.uid] = (bonusByUid[entry.uid] ?? 0) + weight;
       }
     }
 
@@ -415,7 +446,7 @@ class _MemberRow extends StatelessWidget {
                       ),
                       if (bonus > 0)
                         Text(
-                          S.materialsCount(bonus),
+                          '+${S.weightPoints(bonus)}',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: AppColors.gold,

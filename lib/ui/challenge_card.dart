@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../domain/challenge.dart';
+import 'widgets.dart';
 
 /// The challenge banner at the top of اليوم.
 ///
@@ -112,9 +113,17 @@ class _ChallengeCardState extends State<ChallengeCard> {
               ),
             ],
             const SizedBox(height: 4),
-            Text(
-              widget.groupName,
-              style: Theme.of(context).textTheme.labelSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.groupName,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ),
+                if (challenge.weight > 1)
+                  WeightChip(weight: challenge.weight, long: true),
+              ],
             ),
             if (challenge.target > 1) ...[
               const SizedBox(height: 12),

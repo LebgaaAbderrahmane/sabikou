@@ -316,6 +316,11 @@ class S {
   static const challengeTitleHint = 'مثال: الصلاة على النبي ٣٥٠ مرة';
   static const challengeDetails = 'تفاصيل (اختياري)';
   static const challengeDetailsHint = 'ما المطلوب بالضبط؟';
+  static const weight = 'الوزن';
+  static const weightHint = 'نقاط لكل إتمام';
+  static const challengeWeightHint = 'نقاط تُضاف مرة واحدة عند إتمام العدد';
+  static const materialWeightHint = 'نقاط تُضاف عند إنجاز المقرر';
+  static String weightPoints(int weight) => '$weight $pointsUnit';
   static const challengeTarget = 'العدد المطلوب';
   static const challengeDays = 'الأيام';
   static const challengeWindow = 'الوقت';

@@ -420,7 +420,8 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                   ListTile(
                     title: Text(habit.nameAr),
                     subtitle: Text(
-                      '${habit.frequencyLabel} · ${habit.slotLabel}',
+                      '${habit.frequencyLabel} · ${habit.slotLabel}'
+                      '${habit.weight > 1 ? ' · ${S.weightPoints(habit.weight)}' : ''}',
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                     onTap: isAdmin ? () => _editHabit(group, habit) : null,

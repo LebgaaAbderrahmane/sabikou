@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../domain/entities.dart';
 import '../domain/material.dart';
+import '../domain/weight.dart';
 
 /// Create or edit a one-off material for [group].
 Future<StudyMaterial?> showMaterialEditor(
@@ -41,6 +42,7 @@ class _MaterialEditorState extends State<_MaterialEditor> {
   );
   late MaterialPeriod _period = widget.initial?.period ?? MaterialPeriod.day;
   late int _day = widget.initial?.day ?? Dates.today();
+  late int _weight = widget.initial?.weight ?? 1;
   String? _error;
 
   @override
@@ -88,6 +90,7 @@ class _MaterialEditorState extends State<_MaterialEditor> {
         day: _period == MaterialPeriod.day ? _day : weekStart,
         weekStart: weekStart,
         createdBy: widget.initial?.createdBy ?? '',
+        weight: _weight,
       ),
     );
   }
@@ -193,7 +196,23 @@ class _MaterialEditorState extends State<_MaterialEditor> {
               ),
             ),
           const SizedBox(height: 8),
-          Text(S.materialPoint, style: Theme.of(context).textTheme.labelSmall),
+          DropdownButtonFormField<int>(
+            initialValue: _weight,
+            decoration: const InputDecoration(
+              labelText: S.weight,
+              helperText: S.materialWeightHint,
+            ),
+            items: [
+              for (var weight = minWeight; weight <= maxWeight; weight++)
+                DropdownMenuItem(
+                  value: weight,
+                  child: Text(S.weightPoints(weight)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _weight = value);
+            },
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _title.text.trim().isEmpty ? null : _save,

@@ -22,6 +22,7 @@ class UserProfile {
     this.bestStreak = 0,
     this.statsDay = '',
     this.badges = const <String>[],
+    this.rewardsDirty = false,
   });
 
   final String uid;
@@ -53,6 +54,11 @@ class UserProfile {
   /// Permanent achievement ids earned so far.
   final List<String> badges;
 
+  /// A check-in happened after the last totals scan, so the badge view must
+  /// refresh before it is shown. Avoids rescanning the day history on every
+  /// single tick.
+  final bool rewardsDirty;
+
   bool get hasName => displayName.trim().isNotEmpty;
 
   int? joinedDay(String groupId) => Dates.parseIso(joinedAt[groupId]);
@@ -71,6 +77,7 @@ class UserProfile {
     'bestStreak': bestStreak,
     'statsDay': statsDay,
     'badges': badges,
+    'rewardsDirty': rewardsDirty,
     'createdAt': DateTime.now().toUtc().millisecondsSinceEpoch,
   };
 
@@ -100,6 +107,7 @@ class UserProfile {
           for (final id in rawBadges)
             if (id is String) id,
       ],
+      rewardsDirty: map['rewardsDirty'] as bool? ?? false,
     );
   }
 
@@ -126,6 +134,7 @@ class UserProfile {
       bestStreak: bestStreak,
       statsDay: statsDay,
       badges: badges,
+      rewardsDirty: rewardsDirty,
     );
   }
 }

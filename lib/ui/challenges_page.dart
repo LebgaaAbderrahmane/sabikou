@@ -51,6 +51,7 @@ class ChallengesPage extends ConsumerWidget {
           uid: uid,
           date: Dates.iso(item.challenge.occurrenceStart(Dates.today())),
           count: count.clamp(0, item.challenge.target),
+          weight: item.challenge.weight,
         );
   }
 

@@ -128,7 +128,12 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
 
   // Lifetime totals and badges are derived from history. Once per day is
   // enough; run it in the background so the gate never waits on a history scan.
-  if (profile.statsDay != Dates.iso(Dates.today())) {
+  // `totalPoints == 0` forces one rescan after shipping the badge rules: a
+  // profile scanned before its first check-in looks "fresh" but has no badge.
+  final neverCounted = profile.totalPoints == 0 && profile.daysTouched == 0;
+  if (profile.rewardsDirty ||
+      neverCounted ||
+      profile.statsDay != Dates.iso(Dates.today())) {
     unawaited(() async {
       try {
         await repo.refreshRewards(user.uid);
@@ -186,6 +191,17 @@ final challengeDayProvider =
       (ref, arg) => ref
           .watch(challengeRepositoryProvider)
           .watchDay(arg.groupId, arg.challengeId, arg.date),
+    );
+
+/// Every challenge entry inside one week, for the leaderboard bonus.
+final challengeWeekProvider =
+    StreamProvider.family<
+      List<({String uid, String date, int count, int weight})>,
+      ({String groupId, String challengeId, int weekStart})
+    >(
+      (ref, arg) => ref
+          .watch(challengeRepositoryProvider)
+          .watchWeek(arg.groupId, arg.challengeId, arg.weekStart),
     );
 
 final membersProvider = StreamProvider.family<List<Member>, String>(

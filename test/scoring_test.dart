@@ -53,6 +53,53 @@ void main() {
     });
   });
 
+  group('weights', () {
+    test('a daily habit weight multiplies both sides of the fraction', () {
+      const weighted = HabitConfig(
+        key: 'c_weighted',
+        nameAr: 'مثقّلة',
+        weight: 3,
+        isCustom: true,
+      );
+      final score = computeWeekScore(
+        habits: const [weighted],
+        checkinsByDay: checkinsFrom({
+          dayAt(0): ['c_weighted'],
+          dayAt(1): ['c_weighted'],
+        }),
+        weekStart: saturday,
+      );
+      expect(score.total, 6);
+      expect(score.max, 21);
+      expect(score.perHabit['c_weighted'], 6);
+    });
+
+    test('a weekly habit is worth its weight, once', () {
+      const weighted = HabitConfig(
+        key: 'c_weighted',
+        nameAr: 'مثقّلة',
+        frequency: HabitFrequency.weekly,
+        weight: 2,
+        isCustom: true,
+      );
+      final score = computeWeekScore(
+        habits: const [weighted],
+        checkinsByDay: checkinsFrom({
+          dayAt(2): ['c_weighted'],
+          dayAt(4): ['c_weighted'],
+        }),
+        weekStart: saturday,
+      );
+      expect(score.total, 2);
+      expect(score.max, 2);
+      expect(score.perHabit['c_weighted'], 2);
+    });
+
+    test('default weight keeps the old one-point behaviour', () {
+      expect(const HabitConfig(key: 'x', nameAr: 'x').weight, 1);
+    });
+  });
+
   group('one tick, several groups', () {
     test('morning adhkar on Sunday scores +1 in Friends and +1 in Family', () {
       final checkins = checkinsFrom({
@@ -286,9 +333,7 @@ void main() {
     });
 
     test('a habit active in one group only keeps a single chip', () {
-      final strictFasting = fasting.copyWith(
-        frequency: HabitFrequency.daily,
-      );
+      final strictFasting = fasting.copyWith(frequency: HabitFrequency.daily);
       final merged = mergeHabits(
         habitsByGroup: {
           'friends': [fasting],

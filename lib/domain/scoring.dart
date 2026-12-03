@@ -50,9 +50,10 @@ class WeekScore {
 /// against the PRD's worked example and its edge cases.
 ///
 /// The maximum always covers the full week: a daily habit is out of 7, a
-/// Mondays-and-Thursdays habit is out of 2. Only the *score* starts at the
-/// join date, so someone who joins on Thursday cannot backfill the week, but
-/// the denominator still says what the week was worth.
+/// Mondays-and-Thursdays habit is out of 2 — each multiplied by the habit's
+/// weight. Only the *score* starts at the join date, so someone who joins on
+/// Thursday cannot backfill the week, but the denominator still says what the
+/// week was worth.
 WeekScore computeWeekScore({
   required Iterable<HabitConfig> habits,
   required Map<int, Set<String>> checkinsByDay,
@@ -60,14 +61,16 @@ WeekScore computeWeekScore({
   int? joinedDay,
 }) {
   final last = weekStart + 6;
-  final scoreFrom =
-      (joinedDay != null && joinedDay > weekStart) ? joinedDay : weekStart;
+  final scoreFrom = (joinedDay != null && joinedDay > weekStart)
+      ? joinedDay
+      : weekStart;
 
   var total = 0;
   var max = 0;
   final perHabit = <String, int>{};
 
   for (final habit in habits) {
+    final weight = habit.weight < 1 ? 1 : habit.weight;
     if (habit.frequency == HabitFrequency.weekly) {
       // A weekly habit is worth one point for the whole week, and only counts
       // if it was available for at least one day inside the window.
@@ -79,11 +82,11 @@ WeekScore computeWeekScore({
         }
       }
       if (!eligible) continue;
-      max += 1;
+      max += weight;
       for (var day = scoreFrom; day <= last; day++) {
         if (checkinsByDay[day]?.contains(habit.key) ?? false) {
-          total += 1;
-          perHabit[habit.key] = 1;
+          total += weight;
+          perHabit[habit.key] = weight;
           break;
         }
       }
@@ -93,12 +96,12 @@ WeekScore computeWeekScore({
     var completed = 0;
     for (var day = weekStart; day <= last; day++) {
       if (!habit.activeOn(day)) continue;
-      max += 1;
+      max += weight;
       if (day < scoreFrom) continue;
       if (checkinsByDay[day]?.contains(habit.key) ?? false) completed++;
     }
-    if (completed > 0) perHabit[habit.key] = completed;
-    total += completed;
+    if (completed > 0) perHabit[habit.key] = completed * weight;
+    total += completed * weight;
   }
 
   return WeekScore(total: total, max: max, perHabit: perHabit);
@@ -145,7 +148,10 @@ List<MergedHabit> mergeHabits({
   habitsByGroup.forEach((groupId, habits) {
     for (final habit in habits) {
       if (habit.isRetired) continue;
-      byKey.putIfAbsent(habit.key, () => []).add((groupId: groupId, habit: habit));
+      byKey.putIfAbsent(habit.key, () => []).add((
+        groupId: groupId,
+        habit: habit,
+      ));
     }
   });
 

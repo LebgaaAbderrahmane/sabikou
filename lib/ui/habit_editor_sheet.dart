@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../core/strings.dart';
 import '../domain/habit.dart';
 import '../domain/quotes.dart';
+import '../domain/weight.dart';
 
 /// Full editor for a habit: name, an optional detail line, how often it counts
 /// and when in the day it belongs.
@@ -45,6 +46,7 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
       widget.initial?.frequency ?? HabitFrequency.daily;
   late final Set<int> _weekdays = {...?widget.initial?.weekdays};
   late DaySlot _slot = widget.initial?.slot ?? DaySlot.anytime;
+  late int _weight = widget.initial?.weight ?? 1;
   late int? _remindMinutes = widget.initial?.remindMinutes;
   late final TextEditingController _message = TextEditingController(
     text: widget.initial?.remindMessage ?? '',
@@ -87,6 +89,7 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
         frequency: _frequency,
         weekdays: _weekdays,
         slot: _slot,
+        weight: _weight,
         remindMinutes: _remindMinutes,
         clearReminder: _remindMinutes == null,
         remindMessage: _message.text.trim(),
@@ -216,6 +219,24 @@ class _HabitEditorSheetState extends State<_HabitEditorSheet> {
                 style: Theme.of(context).textTheme.labelSmall,
               ),
             ),
+          const SizedBox(height: 20),
+          DropdownButtonFormField<int>(
+            initialValue: _weight,
+            decoration: const InputDecoration(
+              labelText: S.weight,
+              helperText: S.weightHint,
+            ),
+            items: [
+              for (var weight = minWeight; weight <= maxWeight; weight++)
+                DropdownMenuItem(
+                  value: weight,
+                  child: Text(S.weightPoints(weight)),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _weight = value);
+            },
+          ),
           const SizedBox(height: 20),
           DropdownButtonFormField<DaySlot>(
             initialValue: _slot,

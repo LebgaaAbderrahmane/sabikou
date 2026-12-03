@@ -145,6 +145,7 @@ class UserRepository {
       'bestStreak': stats.bestStreak,
       'statsDay': Dates.iso(today ?? Dates.today()),
       'badges': earnedBadges(stats),
+      'rewardsDirty': false,
     }, SetOptions(merge: true));
     return stats;
   }
@@ -664,6 +665,32 @@ class ChallengeRepository {
         );
   }
 
+  /// Every entry inside one calendar week, for the leaderboard bonus. A range
+  /// on the ISO date string needs no composite index.
+  Stream<List<({String uid, String date, int count, int weight})>> watchWeek(
+    String groupId,
+    String challengeId,
+    int weekStart,
+  ) {
+    return _col(groupId)
+        .doc(challengeId)
+        .collection(Paths.entries)
+        .where('date', isGreaterThanOrEqualTo: Dates.iso(weekStart))
+        .where('date', isLessThanOrEqualTo: Dates.iso(weekStart + 6))
+        .snapshots()
+        .map(
+          (snap) => [
+            for (final doc in snap.docs)
+              (
+                uid: doc.data()['uid'] as String? ?? '',
+                date: doc.data()['date'] as String? ?? '',
+                count: (doc.data()['count'] as num?)?.toInt() ?? 0,
+                weight: (doc.data()['weight'] as num?)?.toInt() ?? 0,
+              ),
+          ],
+        );
+  }
+
   /// Writes an absolute count, never an increment, so a retried offline write
   /// cannot double-count.
   Future<void> setCount({
@@ -672,6 +699,7 @@ class ChallengeRepository {
     required String uid,
     required String date,
     required int count,
+    required int weight,
   }) {
     final ref = _col(
       groupId,
@@ -681,6 +709,7 @@ class ChallengeRepository {
       'uid': uid,
       'date': date,
       'count': count,
+      'weight': weight,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
@@ -799,6 +828,7 @@ class MaterialRepository {
       'materialId': material.id,
       'day': material.day,
       'weekStart': material.weekStart,
+      'weight': material.weight,
       'doneAt': FieldValue.serverTimestamp(),
     });
   }

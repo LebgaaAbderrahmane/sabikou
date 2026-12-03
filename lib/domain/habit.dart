@@ -1,5 +1,6 @@
 import '../core/dates.dart';
 import '../core/strings.dart';
+import 'weight.dart';
 
 enum HabitFrequency { daily, weekdays, weekly }
 
@@ -24,6 +25,7 @@ class HabitConfig {
     this.activeTo,
     this.order = 0,
     this.isCustom = false,
+    this.weight = 1,
     this.remindMinutes,
     this.remindMessage = '',
     this.remindQuoteId = '',
@@ -49,6 +51,10 @@ class HabitConfig {
   final int? activeTo;
   final int order;
   final bool isCustom;
+
+  /// Points earned for one completion, and the share one scheduled day adds to
+  /// the weekly maximum. Set by the group's admin, 1..10.
+  final int weight;
 
   /// Group-level reminder: one setting, every member's phone notifies at the
   /// same local time. Null means no reminder.
@@ -111,6 +117,7 @@ class HabitConfig {
     int? activeFrom,
     int? activeTo,
     int? order,
+    int? weight,
     int? remindMinutes,
     bool clearReminder = false,
     String? remindMessage,
@@ -130,6 +137,7 @@ class HabitConfig {
       activeTo: activeTo ?? this.activeTo,
       order: order ?? this.order,
       isCustom: isCustom,
+      weight: weight ?? this.weight,
       remindMinutes: clearReminder
           ? null
           : (remindMinutes ?? this.remindMinutes),
@@ -152,6 +160,7 @@ class HabitConfig {
     'activeTo': activeTo == null ? null : Dates.iso(activeTo!),
     'order': order,
     'isCustom': isCustom,
+    'weight': weight,
     'remindMinutes': remindMinutes,
     'remindMessage': remindMessage,
     'remindQuoteId': remindQuoteId,
@@ -184,6 +193,7 @@ class HabitConfig {
       activeTo: Dates.parseIso(map['activeTo'] as String?),
       order: (map['order'] as num?)?.toInt() ?? 0,
       isCustom: map['isCustom'] as bool? ?? false,
+      weight: clampWeight(map['weight']),
       remindMinutes: (map['remindMinutes'] as num?)?.toInt(),
       remindMessage: map['remindMessage'] as String? ?? '',
       remindQuoteId: map['remindQuoteId'] as String? ?? '',
