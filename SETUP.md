@@ -164,21 +164,32 @@ private, or when there is no release yet.
 debug-signed one, which Android refuses, so the app was uninstalled once and the
 test groups were lost. From here on, updates are in place and keep the data.
 
-## 10. If we add a server
+## 10. Push notifications
 
-Nothing in the client blocks it; the pieces that would benefit, in order of
-value:
+Group pushes (a new challenge or material) go through a **Cloudflare Worker** on
+the free plan. No billing account is involved.
 
-1. **Push notifications** — the only way to reach someone who does not open the
-   app (week results, "your group is waiting").
-2. **Server-derived scores** — today the client writes its own weekly totals and
-   the rules only bound them. A function would make scores verifiable.
-3. **Account recovery without Google** — a device-link code needs a trusted
-   verifier.
+The client side is already wired: it asks for notification permission, registers
+the FCM token under `users/{uid}/devices/{token}`, and writes one document to
+the `notifications` outbox when an admin creates a challenge or a material.
 
-Neither Cloud Functions on Spark nor a paid plan is required for the first two
-if the pilot justifies it later; the schema was designed so scores can move to
-the server without a migration.
+The sender lives in [`server/push-worker`](server/push-worker/README.md):
+
+1. Create a Firebase service-account key (Project settings → Service accounts →
+   Generate new private key).
+2. `cd server/push-worker && npx wrangler login`
+3. `npx wrangler secret put SERVICE_ACCOUNT` and paste the JSON.
+4. `npx wrangler deploy`
+
+The cron runs every minute, sends due entries through FCM HTTP v1, and marks them
+sent. Before the worker exists, a token can still be tested from Firebase
+console → Messaging.
+
+Web push for iPhone needs a VAPID key and an installed PWA; the worker accepts
+those tokens already, but the client only registers Android tokens for now.
+
+**Still future work:** server-derived scores and account recovery without
+Google.
 
 ## 11. Google account linking (recovery)
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/strings.dart';
 import '../data/providers.dart';
+import '../services/push.dart';
 import 'widgets.dart';
 
 /// Only reachable when an account exists with an unverified address.
@@ -90,7 +91,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
               const Spacer(),
               Center(
                 child: TextButton(
-                  onPressed: () => FirebaseAuth.instance.signOut(),
+                  onPressed: () async {
+                    await Push.unregister();
+                    await FirebaseAuth.instance.signOut();
+                  },
                   child: const Text(S.logout),
                 ),
               ),

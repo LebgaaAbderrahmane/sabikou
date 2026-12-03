@@ -149,6 +149,24 @@ class _ChallengeCardState extends State<ChallengeCard> {
                       label: '+١٠',
                       onTap: () => widget.onIncrement(10),
                     ),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () =>
+                          widget.onIncrement(challenge.target - widget.myCount),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        textStyle: const TextStyle(
+                          fontFamily: 'IBMPlexSansArabic',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(S.markAllDone),
+                    ),
                   ] else
                     TextButton.icon(
                       onPressed: widget.onReset,
@@ -233,8 +251,8 @@ class _StepButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(56, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        minimumSize: const Size(48, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         textStyle: const TextStyle(
           fontFamily: 'IBMPlexSansArabic',
           fontSize: 15,

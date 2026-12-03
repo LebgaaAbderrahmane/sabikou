@@ -25,6 +25,11 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/groups/$(gid)/members/$(request.auth.uid)).data.role == 'admin';
     }
 
+    function isFounder(gid) {
+      return isMember(gid)
+        && get(/databases/$(database)/documents/groups/$(gid)).data.createdBy == request.auth.uid;
+    }
+
     function addedOnlySelf(before, after) {
       return after.toSet().difference(before.toSet()).hasOnly([request.auth.uid]);
     }
@@ -42,6 +47,24 @@ service cloud.firestore {
       match /days/{day} {
         allow read, write: if isSelf(uid);
       }
+
+      // FCM registration tokens; the sender Worker reads these with the Admin
+      // SDK, and nobody else has any reason to.
+      match /devices/{token} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // The push outbox. Clients only enqueue; the Worker sends and closes the
+    // document with Admin credentials, so no client reads or updates it.
+    match /notifications/{id} {
+      allow read: if false;
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.pending == true
+        && request.resource.data.targetUids is list
+        && isAdmin(request.resource.data.groupId);
+      allow update, delete: if false;
     }
 
     match /groups/{gid} {
@@ -70,6 +93,7 @@ service cloud.firestore {
             'habits',
             'code',
             'memberIds',
+            'createdBy',
           ])
         )
         || (
@@ -98,9 +122,30 @@ service cloud.firestore {
         // on the other already existing.
         allow create: if isSelf(uid);
 
-        // Your own row (name/avatar snapshot) or an admin promoting someone.
-        allow update: if (isSelf(uid) && isMember(gid)) || isAdmin(gid);
-        allow delete: if isSelf(uid) || isAdmin(gid);
+        // Your own row is the name/avatar snapshot. Only the founder changes
+        // roles; an admin may promote a successor only while leaving, which is
+        // the batch that also removes them from memberIds.
+        allow update: if (
+          isSelf(uid)
+          && isMember(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'displayName',
+            'avatar',
+            'avatarColor',
+            'phone',
+          ])
+        ) || (
+          isFounder(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role in ['admin', 'member']
+        ) || (
+          isAdmin(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          && request.resource.data.role == 'admin'
+          && !(request.auth.uid in getAfter(/databases/$(database)/documents/groups/$(gid)).data.memberIds)
+        );
+        allow delete: if isSelf(uid)
+          || (isAdmin(gid) && uid != get(/databases/$(database)/documents/groups/$(gid)).data.createdBy);
       }
 
       // Challenges are group configuration: everyone reads, only an admin
@@ -116,6 +161,20 @@ service cloud.firestore {
             && request.resource.data.uid == request.auth.uid;
           allow delete: if isMember(gid) && resource.data.uid == request.auth.uid;
         }
+      }
+
+      // One-off materials: the admin publishes a link, every member ticks it.
+      match /materials/{materialId} {
+        allow read: if isMember(gid);
+        allow write: if isAdmin(gid);
+      }
+
+      match /materialEntries/{entryId} {
+        allow read: if isMember(gid);
+        allow create, update: if isMember(gid)
+          && request.resource.data.uid == request.auth.uid;
+        allow delete: if isMember(gid)
+          && (resource.data.uid == request.auth.uid || isAdmin(gid));
       }
 
       // The qiyam call roster. The assignment is computed on the client from

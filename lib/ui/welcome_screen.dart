@@ -8,6 +8,7 @@ import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../data/repositories.dart';
+import '../services/push.dart';
 import 'create_group_screen.dart';
 import 'group_screen.dart';
 import 'widgets.dart';
@@ -127,6 +128,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   Future<void> _changeAccount() async {
     setState(() => _busy = true);
     try {
+      await Push.unregister();
       await FirebaseAuth.instance.signOut();
     } finally {
       if (mounted) setState(() => _busy = false);

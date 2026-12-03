@@ -106,7 +106,15 @@ class S {
   static const removeMember = 'إزالة';
   static const removeMemberConfirm = 'إزالة هذا العضو من المجموعة؟';
   static const admin = 'مشرف';
-  static const promoteNote = 'إذا غادر المشرف، يصبح أقدم عضو مشرفاً.';
+  static const founder = 'المؤسس';
+  static const manageMember = 'إدارة العضو';
+  static const promoteToAdmin = 'ترقية إلى مشرف';
+  static const demoteAdmin = 'إلغاء الإشراف';
+  static const promoted = 'أصبح مشرفاً للمجموعة';
+  static const demoted = 'أُلغي إشرافه';
+  static const lastAdmin = 'لا يمكن إلغاء آخر مشرف في المجموعة.';
+  static const promoteNote =
+      'المؤسس وحده يضيف المشرفين، والمشرفون يساعدون في كل شيء آخر.';
   static const weekStartNote = 'تغيير بداية الأسبوع يبدأ من الأسبوع القادم.';
 
   // Habits editing
@@ -204,6 +212,13 @@ class S {
 
   /// Arabic counts do not pluralise like English: 1 is "عضو واحد", 2 is
   /// "عضوان", 3–10 take the plural, 11+ the singular accusative.
+  static String materialsCount(int count) {
+    if (count == 1) return 'مقرر واحد';
+    if (count == 2) return 'مقرران';
+    if (count <= 10) return '$count مقررات';
+    return '$count مقرراً';
+  }
+
   static String membersLabel(int count) {
     if (count == 1) return 'عضو واحد';
     if (count == 2) return 'عضوان';
@@ -266,6 +281,37 @@ class S {
   static const challengesEnabledSub =
       'تحدٍّ جماعي في يوم محدد، مثل الصلاة على النبي ٣٥٠ مرة يوم الجمعة.';
   static const challengeNew = 'تحدٍّ جديد';
+  static const materials = 'المقررات';
+  static const materialNew = 'مقرر جديد';
+  static const materialTitle = 'عنوان المقرر';
+  static const materialTitleHint = 'مثال: حلقة تفسير سورة الفاتحة';
+  static const materialDetails = 'الوصف (اختياري)';
+  static const materialDetailsHint = 'ما الذي نقرأه أو نشاهده؟';
+  static const materialLink = 'الرابط';
+  static const materialLinkHint = 'https://youtu.be/…';
+  static const materialInvalidLink = 'أدخل رابطاً صحيحاً يبدأ بـ https://';
+  static const materialPeriod = 'الفترة';
+  static const materialDay = 'يوم';
+  static const materialWeek = 'أسبوع';
+  static const materialDate = 'التاريخ';
+  static const materialEmpty = 'لا مقررات بعد';
+  static const materialEmptySub =
+      'يضيف مشرف المجموعة رابطاً أو فيديو، ويضع له يوماً أو أسبوعاً.';
+  static const materialOpen = 'فتح الرابط';
+  static const materialDone = 'أنجزته';
+  static const materialUndone = 'تراجعت عن الإنجاز';
+  static const materialPoint = '+١ نقطة';
+  static const materialProgress = 'أتمّه';
+  static const materialUpcoming = 'قادم';
+  static const materialPast = 'سابق';
+  static const materialCreated = 'أُضيف المقرر';
+  static const materialUnit = 'مقرر';
+  static const materialAdminOnly =
+      'المشرفون فقط يضيفون المقررات. اطلب من مشرف مجموعتك إضافة أول مقرر.';
+  static const confirmDeleteMaterial =
+      'حذف هذا المقرر؟ ستُحذف علامات الإنجاز المرتبطة به.';
+  static const materialRemoved = 'حُذف المقرر';
+  static const materialLinkFailed = 'تعذّر فتح الرابط.';
   static const challengeTitle = 'عنوان التحدي';
   static const challengeTitleHint = 'مثال: الصلاة على النبي ٣٥٠ مرة';
   static const challengeDetails = 'تفاصيل (اختياري)';
@@ -279,6 +325,7 @@ class S {
       'حذف هذا التحدي؟ ستبقى التسجيلات السابقة.';
   static const challengeMarkDone = 'تم';
   static const challengeDone = 'أتممته، تقبّل الله';
+  static const markAllDone = 'أنهيت';
   static const challengeFinished = 'انتهى';
   static const challengeNobodyYet = 'لم يتمّه أحد بعد';
   static const challengeCompletedBy = 'أتمّه';
@@ -286,6 +333,10 @@ class S {
   static const challengeTargetInvalid = 'أدخل عدداً أكبر من صفر';
   static const challengeWindowInvalid = 'وقت النهاية يجب أن يكون بعد البداية';
   static const challengeAtLeastOneDay = 'اختر يوماً واحداً على الأقل';
+  static const challengeDaysConsecutive =
+      'لنافذة تمتد أكثر من يوم، اختر أياماً متتالية.';
+  static const fromDay = 'من';
+  static const toDay = 'إلى';
   static const checkUpdates = 'التحقّق من التحديثات';
   static const errorGeneric = 'حدث خطأ. حاول مرة أخرى.';
   static const retry = 'إعادة المحاولة';

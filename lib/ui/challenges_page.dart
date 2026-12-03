@@ -6,7 +6,10 @@ import '../core/strings.dart';
 import '../data/providers.dart';
 import '../domain/challenge.dart';
 import '../domain/entities.dart';
+import '../services/push_outbox.dart';
 import 'challenge_card.dart';
+import 'challenge_editor.dart';
+import 'group_picker_sheet.dart';
 import 'widgets.dart';
 
 /// Every challenge the person can take part in, grouped by group.
@@ -15,6 +18,27 @@ import 'widgets.dart';
 /// countdown and the list of who finished all live here.
 class ChallengesPage extends ConsumerWidget {
   const ChallengesPage({super.key});
+
+  Future<void> _add(
+    BuildContext context,
+    WidgetRef ref,
+    List<Group> adminGroups,
+  ) async {
+    if (adminGroups.isEmpty) return;
+    final group = adminGroups.length == 1
+        ? adminGroups.first
+        : await pickGroup(context, groups: adminGroups, title: S.challengeNew);
+    if (group == null || !context.mounted) return;
+    final draft = await showChallengeEditor(context);
+    if (draft == null || !context.mounted) return;
+    await ref.read(challengeRepositoryProvider).create(group.id, draft);
+    await PushOutbox.groupEvent(
+      group: group,
+      type: 'challenge',
+      title: group.name,
+      body: '${S.challengeNew}: ${draft.title}',
+    );
+  }
 
   Future<void> _setCount(WidgetRef ref, ActiveChallenge item, int count) async {
     final uid = ref.read(uidProvider);
@@ -25,7 +49,7 @@ class ChallengesPage extends ConsumerWidget {
           groupId: item.group.id,
           challengeId: item.challenge.id,
           uid: uid,
-          date: Dates.iso(Dates.today()),
+          date: Dates.iso(item.challenge.occurrenceStart(Dates.today())),
           count: count.clamp(0, item.challenge.target),
         );
   }
@@ -35,11 +59,20 @@ class ChallengesPage extends ConsumerWidget {
     final groups = ref.watch(myGroupsProvider).asData?.value ?? const <Group>[];
     final active = ref.watch(activeChallengesProvider);
     final today = ref.watch(todayProvider);
-    final date = Dates.iso(today);
     final uid = ref.read(uidProvider);
     final activeIds = {
       for (final item in active) '${item.group.id}/${item.challenge.id}',
     };
+    final adminGroups = <Group>[];
+    for (final group in groups) {
+      if (!group.challengesEnabled) continue;
+      final members =
+          ref.watch(membersProvider(group.id)).asData?.value ??
+          const <Member>[];
+      if (members.any((m) => m.uid == uid && m.isAdmin)) {
+        adminGroups.add(group);
+      }
+    }
 
     final sections = <Widget>[];
     for (final group in groups) {
@@ -56,13 +89,14 @@ class ChallengesPage extends ConsumerWidget {
           ActiveChallenge item = active.firstWhere(
             (a) => a.group.id == group.id && a.challenge.id == challenge.id,
           );
+          final entryDate = Dates.iso(challenge.occurrenceStart(today));
           final entries =
               ref
                   .watch(
                     challengeDayProvider((
                       groupId: group.id,
                       challengeId: challenge.id,
-                      date: date,
+                      date: entryDate,
                     )),
                   )
                   .asData
@@ -119,6 +153,13 @@ class ChallengesPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text(S.challenges)),
+      floatingActionButton: adminGroups.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _add(context, ref, adminGroups),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(S.challengeNew),
+            ),
       body: sections.isEmpty
           ? ListView(
               padding: const EdgeInsets.all(16),

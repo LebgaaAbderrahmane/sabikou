@@ -16,6 +16,8 @@ class Challenge {
     this.weekdays = const <int>{DateTime.friday},
     this.startMinutes = 0,
     this.endMinutes = 24 * 60,
+    this.startWeekday,
+    this.endWeekday,
     this.active = true,
   });
 
@@ -35,30 +37,102 @@ class Challenge {
   final int endMinutes;
   final bool active;
 
-  bool runsOn(int day) => active && weekdays.contains(Dates.weekday(day));
+  /// The first and last weekday of a continuous window, 1 = Monday … 7 = Sunday.
+  ///
+  /// Null on the left pair means a challenge written before multi-day windows:
+  /// each of [weekdays] then runs its own daily window. New challenges always
+  /// set both, even when the start and end are the same day.
+  final int? startWeekday;
+  final int? endWeekday;
+
+  /// A window that crosses midnight into a later weekday.
+  bool get spansDays =>
+      startWeekday != null && endWeekday != null && startWeekday != endWeekday;
+
+  /// How many calendar days the window covers after its first day.
+  int get spanLength => spansDays ? (endWeekday! - startWeekday! + 7) % 7 : 0;
+
+  bool runsOn(int day) {
+    if (!active) return false;
+    if (startWeekday == null || endWeekday == null) {
+      return weekdays.contains(Dates.weekday(day));
+    }
+    return _spanOffset(day) <= spanLength;
+  }
+
+  int _spanOffset(int day) =>
+      (Dates.weekday(day) - (startWeekday ?? Dates.weekday(day)) + 7) % 7;
 
   bool isOpenAt(int day, int minutes) {
     if (!runsOn(day)) return false;
-    if (endMinutes <= startMinutes) return false;
-    return minutes >= startMinutes && minutes < endMinutes;
+    if (startWeekday == null || endWeekday == null) {
+      if (endMinutes <= startMinutes) return false;
+      return minutes >= startMinutes && minutes < endMinutes;
+    }
+    if (!spansDays) {
+      if (endMinutes <= startMinutes) return false;
+      return minutes >= startMinutes && minutes < endMinutes;
+    }
+    final offset = _spanOffset(day);
+    if (offset == 0) return minutes >= startMinutes;
+    if (offset == spanLength) return minutes < endMinutes;
+    return true;
   }
 
   /// Minutes until the window closes, or null when it is not open.
   int? minutesLeft(int day, int minutes) =>
       isOpenAt(day, minutes) ? endMinutes - minutes : null;
 
-  /// Seconds left, for the countdown.
-  int? secondsLeftAt(DateTime now) {
+  /// The date the current occurrence started, used as the key for the
+  /// challenge's entries so every day of a multi-day window counts together.
+  int occurrenceStart(int day) {
+    if (!spansDays) return day;
+    return day - _spanOffset(day);
+  }
+
+  /// The moment the currently open window ends.
+  DateTime? windowEnd(DateTime now) {
     final day = Dates.of(now);
     final minutes = now.hour * 60 + now.minute;
-    final left = minutesLeft(day, minutes);
-    if (left == null) return null;
-    return left * 60 - now.second;
+    if (!isOpenAt(day, minutes)) return null;
+    final endDay = spansDays ? occurrenceStart(day) + spanLength : day;
+    final date = Dates.toDate(endDay);
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+      endMinutes ~/ 60,
+      endMinutes % 60,
+    );
+  }
+
+  /// Seconds left, for the countdown.
+  int? secondsLeftAt(DateTime now) {
+    final end = windowEnd(now);
+    if (end == null) return null;
+    return end.difference(now).inSeconds;
   }
 
   /// The next moment this challenge opens, for scheduling a notification.
   DateTime? nextStart(DateTime now) {
-    if (!active || weekdays.isEmpty || endMinutes <= startMinutes) return null;
+    if (!active) return null;
+    if (startWeekday == null || endWeekday == null) {
+      if (weekdays.isEmpty || endMinutes <= startMinutes) return null;
+      for (var offset = 0; offset <= 7; offset++) {
+        final candidate = DateTime(
+          now.year,
+          now.month,
+          now.day + offset,
+          startMinutes ~/ 60,
+          startMinutes % 60,
+        );
+        if (candidate.isBefore(now)) continue;
+        if (!weekdays.contains(candidate.weekday)) continue;
+        return candidate;
+      }
+      return null;
+    }
+    if (!spansDays && endMinutes <= startMinutes) return null;
     for (var offset = 0; offset <= 7; offset++) {
       final candidate = DateTime(
         now.year,
@@ -68,13 +142,21 @@ class Challenge {
         startMinutes % 60,
       );
       if (candidate.isBefore(now)) continue;
-      if (!weekdays.contains(candidate.weekday)) continue;
+      if (candidate.weekday != startWeekday) continue;
       return candidate;
     }
     return null;
   }
 
   String get weekdaysLabel {
+    if (startWeekday != null && endWeekday != null) {
+      if (spanLength == 6) return 'كل أيام الأسبوع';
+      if (startWeekday == endWeekday) {
+        return Dates.weekdayName(startWeekday!);
+      }
+      return '${Dates.weekdayName(startWeekday!)} – '
+          '${Dates.weekdayName(endWeekday!)}';
+    }
     if (weekdays.isEmpty) return '';
     final sorted = weekdays.toList()..sort();
     if (sorted.length == 7) return 'كل يوم';
@@ -90,6 +172,15 @@ class Challenge {
       return '$hour12:${minute.toString().padLeft(2, '0')} $suffix';
     }
 
+    if (spansDays) {
+      if (startMinutes == 0 && endMinutes >= 24 * 60) {
+        return 'من ${Dates.weekdayName(startWeekday!)} '
+            'إلى ${Dates.weekdayName(endWeekday!)}';
+      }
+      return 'من ${Dates.weekdayName(startWeekday!)} ${clock(startMinutes)} '
+          'إلى ${Dates.weekdayName(endWeekday!)} '
+          '${clock(endMinutes % (24 * 60))}';
+    }
     if (startMinutes == 0 && endMinutes >= 24 * 60) return 'اليوم كله';
     return '${clock(startMinutes)} – ${clock(endMinutes % (24 * 60))}';
   }
@@ -101,6 +192,8 @@ class Challenge {
     Set<int>? weekdays,
     int? startMinutes,
     int? endMinutes,
+    int? startWeekday,
+    int? endWeekday,
     bool? active,
   }) {
     return Challenge(
@@ -111,6 +204,8 @@ class Challenge {
       weekdays: weekdays ?? this.weekdays,
       startMinutes: startMinutes ?? this.startMinutes,
       endMinutes: endMinutes ?? this.endMinutes,
+      startWeekday: startWeekday ?? this.startWeekday,
+      endWeekday: endWeekday ?? this.endWeekday,
       active: active ?? this.active,
     );
   }
@@ -122,6 +217,8 @@ class Challenge {
     'weekdays': (weekdays.toList()..sort()),
     'startMinutes': startMinutes,
     'endMinutes': endMinutes,
+    if (startWeekday != null) 'startWeekday': startWeekday,
+    if (endWeekday != null) 'endWeekday': endWeekday,
     'active': active,
   };
 
@@ -140,9 +237,41 @@ class Challenge {
           : const {DateTime.friday},
       startMinutes: (map['startMinutes'] as num?)?.toInt() ?? 0,
       endMinutes: (map['endMinutes'] as num?)?.toInt() ?? 24 * 60,
+      startWeekday: (map['startWeekday'] as num?)?.toInt(),
+      endWeekday: (map['endWeekday'] as num?)?.toInt(),
       active: map['active'] as bool? ?? true,
     );
   }
+}
+
+/// The first and last day of a consecutive run of weekdays, or null when the
+/// selection is not one continuous run. Weekends are handled circularly, so
+/// {Sunday, Monday} is a valid Sunday→Monday window.
+({int start, int end})? challengeSpan(Set<int> days) {
+  if (days.isEmpty) return null;
+  if (days.length == 1) return (start: days.first, end: days.first);
+  final sorted = days.toList()..sort();
+  var gapAt = 0;
+  var gap = 0;
+  for (var i = 0; i < sorted.length; i++) {
+    final next = i == sorted.length - 1 ? sorted.first + 7 : sorted[i + 1];
+    final size = next - sorted[i];
+    if (size > gap) {
+      gap = size;
+      gapAt = i;
+    }
+  }
+  // Every other gap must be one day; the largest gap is the wrap boundary.
+  for (var i = 0; i < sorted.length; i++) {
+    if (i == gapAt) continue;
+    final next = i == sorted.length - 1 ? sorted.first + 7 : sorted[i + 1];
+    if (next - sorted[i] != 1) return null;
+  }
+  if (gap <= 1) {
+    // All seven days: a Monday→Sunday window.
+    return (start: sorted.first, end: sorted.last);
+  }
+  return (start: sorted[(gapAt + 1) % sorted.length], end: sorted[gapAt]);
 }
 
 /// "٣ ساعات و٢٠ دقيقة" — a calm countdown label.

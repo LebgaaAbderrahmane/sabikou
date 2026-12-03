@@ -5,6 +5,7 @@ import '../core/strings.dart';
 import '../data/providers.dart';
 import '../domain/challenge.dart';
 import '../domain/entities.dart';
+import '../services/push_outbox.dart';
 import 'challenge_editor.dart';
 import 'widgets.dart';
 
@@ -15,12 +16,16 @@ class ChallengesScreen extends ConsumerWidget {
 
   final String groupId;
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
+  Future<void> _add(BuildContext context, WidgetRef ref, Group group) async {
     final draft = await showChallengeEditor(context);
     if (draft == null) return;
-    await ref
-        .read(challengeRepositoryProvider)
-        .create(groupId, draft);
+    await ref.read(challengeRepositoryProvider).create(group.id, draft);
+    await PushOutbox.groupEvent(
+      group: group,
+      type: 'challenge',
+      title: group.name,
+      body: '${S.challengeNew}: ${draft.title}',
+    );
   }
 
   Future<void> _edit(
@@ -67,12 +72,13 @@ class ChallengesScreen extends ConsumerWidget {
       if (member.uid == uid && member.isAdmin) isAdmin = true;
     }
     final scheme = Theme.of(context).colorScheme;
+    final currentGroup = group;
 
     return Scaffold(
       appBar: AppBar(title: const Text(S.challenges)),
-      floatingActionButton: isAdmin
+      floatingActionButton: isAdmin && currentGroup != null
           ? FloatingActionButton.extended(
-              onPressed: () => _add(context, ref),
+              onPressed: () => _add(context, ref, currentGroup),
               icon: const Icon(Icons.add_rounded),
               label: const Text(S.challengeNew),
             )
@@ -106,9 +112,7 @@ class ChallengesScreen extends ConsumerWidget {
                 ),
                 isThreeLine: challenge.details.isNotEmpty,
                 leading: Icon(
-                  challenge.active
-                      ? Icons.flag_rounded
-                      : Icons.flag_outlined,
+                  challenge.active ? Icons.flag_rounded : Icons.flag_outlined,
                   color: challenge.active
                       ? scheme.primary
                       : scheme.onSurface.withValues(alpha: 0.35),
@@ -119,7 +123,10 @@ class ChallengesScreen extends ConsumerWidget {
                         children: [
                           IconButton(
                             tooltip: S.delete,
-                            icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                            ),
                             onPressed: () => _delete(context, ref, challenge),
                           ),
                         ],

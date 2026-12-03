@@ -12,6 +12,7 @@ import '../data/providers.dart';
 import '../domain/entities.dart';
 import '../domain/rewards.dart';
 import '../services/google_link.dart';
+import '../services/push.dart';
 import '../services/updates.dart';
 import '../services/reminders.dart';
 import 'color_picker_sheet.dart';
@@ -113,6 +114,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (!ok) return;
     await Reminders.cancel();
+    await Push.unregister();
     await FirebaseAuth.instance.signOut();
   }
 
@@ -236,6 +238,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (!ok) return;
     setState(() => _busy = true);
     try {
+      await Push.unregister();
       await ref.read(userRepositoryProvider).deleteEverything(profile.uid);
       try {
         await FirebaseAuth.instance.currentUser?.delete();

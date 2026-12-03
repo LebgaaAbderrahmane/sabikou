@@ -40,7 +40,7 @@
     </div>
     <div>
       <h1>سياسة الخصوصية</h1>
-      <div class="sub">تطبيق «سابقوا» — آخر تحديث: ٢٧ نوفمبر ٢٠٢٦</div>
+      <div class="sub">تطبيق «سابقوا» — آخر تحديث: ٣ ديسمبر ٢٠٢٦</div>
     </div>
   </header>
 
@@ -63,9 +63,9 @@
 
   <h2>ما لا نجمعه</h2>
   <div class="card">
-    <p style="margin:0">لا نجمع رقم هاتفك، ولا موقعك الجغرافي، ولا صورك، ولا
-    جهات اتصالك، ولا سجلّ استخدامك داخل التطبيق، ولا نستخدم أي أداة تحليلات أو
-    تتبّع إعلاني. التطبيق لا يطلب أي إذن من جهازك سوى الإشعارات إن فعّلتها.</p>
+    <p style="margin:0">لا نجمع موقعك الجغرافي، ولا صورك، ولا جهات اتصالك،
+    ولا سجلّ استخدامك داخل التطبيق، ولا نستخدم أي أداة تحليلات أو تتبّع إعلاني.
+    التطبيق لا يطلب أي إذن من جهازك سوى الإشعارات إن فعّلتها.</p>
   </div>
 
   <h2>أين تُحفظ البيانات</h2>
@@ -96,18 +96,21 @@
   وعضويتك في كل المجموعات نهائياً، ويُحذف حساب الدخول. إن كنت آخر عضو في مجموعة
   حُذفت المجموعة أيضاً. هذا الإجراء لا يمكن التراجع عنه.</p>
 
-  <h2>حساب جوجل (اختياري)</h2>
-  <p>يمكنك استخدام التطبيق دون أي حساب، بهوية مجهولة تُحفظ على جهازك. ربط حساب
-  جوجل اختياري ويهدف إلى استعادة بياناتك إن غيّرت هاتفك أو حذفت التطبيق. لا
-  نطّلع على بريدك أو جهات اتصالك أو أي شيء آخر من حسابك.</p>
+  <h2>حساب جوجل</h2>
+  <p>الدخول بجوجل هو طريقة الدخول الوحيدة، ويُستخدم لاستعادة بياناتك إن غيّرت
+  هاتفك أو حذفت التطبيق. نحفظ معرّف حسابك وبريدك الموثّق لدى Google Firebase.
+  لا نطّلع على جهات اتصالك أو أي شيء آخر من حسابك.</p>
 
   <h2>الأطفال</h2>
   <p>التطبيق غير موجّه لمن هم دون ١٣ عاماً. إن كنت أصغر من ذلك، فلا تستخدمه دون
   إذن والديك.</p>
 
   <h2>الإشعارات</h2>
-  <p>التذكيرات تُجدول على جهازك نفسه ولا تمرّ عبر خادم. يمكنك إيقافها من إعدادات
-  التطبيق أو من إعدادات الجهاز في أي وقت.</p>
+  <p>التذكيرات اليومية تُجدول على جهازك نفسه ولا تمرّ عبر خادم. أما إشعارات
+  المجموعات (تحدٍّ أو مقرر جديد) فتُرسل عبر خدمة Firebase Cloud Messaging،
+  ويُحفظ رمز جهازك (token) في حسابك لهذا الغرض فقط، ويمرّ الإرسال عبر عامل
+  Cloudflare مجاني. يمكنك رفض إذن الإشعارات أو إيقافه من إعدادات الجهاز، ويبقى
+  التطبيق يعمل. نحذف الرمز عند تسجيل الخروج أو عندما يرفضه خادم الإشعارات.</p>
 
   <h2>تغييرات على هذه السياسة</h2>
   <p>سنحدّث هذه الصفحة عند أي تغيير جوهري، ويظهر تاريخ آخر تحديث في أعلاها.</p>
@@ -119,12 +122,13 @@
   <hr>
 
   <h1 style="font-size:22px">Privacy Policy (English summary)</h1>
-  <div class="sub">Sabikou — last updated 27 November 2026</div>
-  <p>Sabikou is a small-group habit tracker. We store only your display name, an
+  <div class="sub">Sabikou — last updated 3 December 2026</div>
+  <p>Sabikou is a small-group habit tracker. We store your display name, an
   avatar colour, your daily habit check-ins, your group memberships, your
-  reminder setting, and — if you choose to link it — your Google account id and
-  email for account recovery. We do not collect phone numbers, location,
-  contacts, photos, or usage analytics, and we show no ads.</p>
+  reminder setting, and your Google account id and email for sign-in and
+  recovery. If you enable group notifications, we also store your device's
+  push token. We do not collect location, contacts, photos, or usage analytics,
+  and we show no ads.</p>
   <p>If you add a phone number, it is visible to the members of your groups and
   is used only for the optional qiyam call reminder. You can remove it at any
   time.</p>
@@ -132,6 +136,10 @@
   and protected by server-side rules: you can read your own data and that of the
   groups you joined; nobody can read your daily check-in records. Group members
   only see your name, weekly points and per-habit weekly counts.</p>
+  <p>Group notifications are delivered through Firebase Cloud Messaging via a
+  free Cloudflare Worker; the device token is kept only for that purpose and is
+  removed when the server reports it invalid. Daily reminders stay on the
+  device. You can deny or disable notifications at any time.</p>
   <p>Delete your account in the app under «حسابي ← حذف حسابي»; this permanently
   removes your profile, check-ins and memberships. Contact:
   <a href="mailto:abdoulebgaa8@gmail.com">abdoulebgaa8@gmail.com</a>.</p>

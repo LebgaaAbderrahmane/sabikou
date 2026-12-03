@@ -689,7 +689,8 @@ class _ChallengeDock extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final first = active.first;
     final uid = ref.read(uidProvider);
-    final date = Dates.iso(Dates.today());
+    final today = Dates.today();
+    final date = Dates.iso(first.challenge.occurrenceStart(today));
     final entries =
         ref
             .watch(

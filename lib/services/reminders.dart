@@ -44,6 +44,18 @@ class Reminders {
     const settings = InitializationSettings(android: android);
     try {
       await _plugin.initialize(settings: settings);
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await android?.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'group_push',
+          'إشعارات المجموعات',
+          description: 'تحدٍّ أو مقرر جديد في إحدى مجموعاتك',
+          importance: Importance.defaultImportance,
+        ),
+      );
       _ready = true;
     } catch (error) {
       debugPrint('Reminders init failed: $error');
@@ -116,6 +128,34 @@ class Reminders {
       priority: Priority.defaultPriority,
     ),
   );
+
+  static const NotificationDetails _pushDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'group_push',
+      'إشعارات المجموعات',
+      channelDescription: 'تحدٍّ أو مقرر جديد في إحدى مجموعاتك',
+      importance: Importance.defaultImportance,
+      priority: Priority.defaultPriority,
+    ),
+  );
+
+  /// A push that arrived while the app is open; FCM does not draw those.
+  static Future<void> showNow({
+    required String title,
+    required String body,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(
+        id: DateTime.now().millisecondsSinceEpoch % 100000,
+        title: title,
+        body: body,
+        notificationDetails: _pushDetails,
+      );
+    } catch (error) {
+      debugPrint('push display failed: $error');
+    }
+  }
 
   /// Ids of the challenge alarms we own, so a resync can clear only those and
   /// leave the daily reminder alone.

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/dates.dart';
 import '../core/strings.dart';
+import '../core/theme.dart';
 
 import '../data/providers.dart';
 import '../domain/catalog.dart';
@@ -211,6 +212,29 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
     await ref.read(dutyRepositoryProvider).setOverride(groupId, date, chosen);
   }
 
+  Future<void> _setRole(
+    Group group,
+    Member member,
+    bool admin,
+    List<Member> members,
+  ) async {
+    if (!admin) {
+      final admins = members.where((m) => m.isAdmin).length;
+      if (admins <= 1) {
+        showSnack(context, S.lastAdmin);
+        return;
+      }
+    }
+    try {
+      await ref
+          .read(groupRepositoryProvider)
+          .setRole(groupId: group.id, uid: member.uid, admin: admin);
+      if (mounted) showSnack(context, admin ? S.promoted : S.demoted);
+    } catch (_) {
+      if (mounted) showSnack(context, S.errorGeneric);
+    }
+  }
+
   Future<void> _removeMember(Group group, Member member) async {
     final ok = await confirm(
       context,
@@ -245,6 +269,7 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
     for (final member in members) {
       if (member.uid == uid && member.isAdmin) isAdmin = true;
     }
+    final isFounder = group.createdBy == uid;
     final scheme = Theme.of(context).colorScheme;
     final today = Dates.today();
 
@@ -435,22 +460,68 @@ class _GroupSettingsScreenState extends ConsumerState<GroupSettingsScreen> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.1),
+                              color:
+                                  (member.uid == group.createdBy
+                                          ? AppColors.gold
+                                          : scheme.primary)
+                                      .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              S.admin,
+                              member.uid == group.createdBy
+                                  ? S.founder
+                                  : S.admin,
                               style: TextStyle(
                                 fontFamily: 'IBMPlexSansArabic',
                                 fontSize: 10,
-                                color: scheme.primary,
+                                fontWeight: FontWeight.w600,
+                                color: member.uid == group.createdBy
+                                    ? AppColors.gold
+                                    : scheme.primary,
                               ),
                             ),
                           ),
                         ],
                       ],
                     ),
-                    trailing: isAdmin && member.uid != uid
+                    trailing: member.uid == uid
+                        ? null
+                        : isFounder
+                        ? PopupMenuButton<String>(
+                            tooltip: S.manageMember,
+                            icon: const Icon(Icons.more_vert_rounded, size: 18),
+                            onSelected: (value) {
+                              if (value == 'remove') {
+                                _removeMember(group, member);
+                              } else {
+                                _setRole(
+                                  group,
+                                  member,
+                                  value == 'promote',
+                                  members,
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (!member.isAdmin)
+                                const PopupMenuItem(
+                                  value: 'promote',
+                                  child: Text(S.promoteToAdmin),
+                                ),
+                              if (member.isAdmin &&
+                                  member.uid != group.createdBy)
+                                const PopupMenuItem(
+                                  value: 'demote',
+                                  child: Text(S.demoteAdmin),
+                                ),
+                              if (member.uid != group.createdBy)
+                                const PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text(S.removeMember),
+                                ),
+                            ],
+                          )
+                        : isAdmin && member.uid != group.createdBy
                         ? IconButton(
                             tooltip: S.removeMember,
                             icon: const Icon(

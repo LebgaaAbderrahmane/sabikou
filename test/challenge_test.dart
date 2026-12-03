@@ -131,4 +131,92 @@ void main() {
       expect(every.weekdaysLabel, 'كل يوم');
     });
   });
+
+  spanTests();
+}
+
+void spanTests() {
+  group('multi-day windows', () {
+    // Thursday 17:00 → Friday 15:00.
+    final span = Challenge(
+      id: 'span',
+      title: 'ختم',
+      weekdays: const {DateTime.thursday, DateTime.friday},
+      startMinutes: 17 * 60,
+      endMinutes: 15 * 60,
+      startWeekday: DateTime.thursday,
+      endWeekday: DateTime.friday,
+    );
+    final thursday = DateTime(2026, 11, 26, 12); // الخميس
+    final fridayMorning = DateTime(2026, 11, 27, 10);
+    final saturday = DateTime(2026, 11, 28, 10);
+
+    test('the selected days form one continuous run', () {
+      expect(challengeSpan({5, 6}), (start: 5, end: 6));
+      expect(challengeSpan({7, 1}), (start: 7, end: 1));
+      expect(challengeSpan({6, 7, 1}), (start: 6, end: 1));
+      expect(challengeSpan({3, 5}), isNull);
+      expect(challengeSpan({1, 3, 4}), isNull);
+      expect(challengeSpan({1, 2, 3, 4, 5, 6, 7}), (start: 1, end: 7));
+    });
+
+    test('opens on the first day and closes on the second', () {
+      expect(span.isOpenAt(Dates.of(thursday), 16 * 60 + 59), isFalse);
+      expect(span.isOpenAt(Dates.of(thursday), 17 * 60), isTrue);
+      expect(span.isOpenAt(Dates.of(thursday), 23 * 60), isTrue);
+      expect(span.isOpenAt(Dates.of(fridayMorning), 2 * 60), isTrue);
+      expect(span.isOpenAt(Dates.of(fridayMorning), 14 * 60 + 59), isTrue);
+      expect(span.isOpenAt(Dates.of(fridayMorning), 15 * 60), isFalse);
+      expect(span.isOpenAt(Dates.of(saturday), 10 * 60), isFalse);
+    });
+
+    test('all counts on the second day belong to the first day', () {
+      expect(span.occurrenceStart(Dates.of(fridayMorning)), Dates.of(thursday));
+      expect(span.occurrenceStart(Dates.of(thursday)), Dates.of(thursday));
+    });
+
+    test('the countdown points at the second day', () {
+      final thursdayEvening = DateTime(2026, 11, 26, 20);
+      expect(
+        span.secondsLeftAt(thursdayEvening),
+        DateTime(2026, 11, 27, 15).difference(thursdayEvening).inSeconds,
+      );
+      expect(
+        span.secondsLeftAt(fridayMorning),
+        DateTime(2026, 11, 27, 15).difference(fridayMorning).inSeconds,
+      );
+      expect(span.secondsLeftAt(saturday), isNull);
+    });
+
+    test('the next start is the next Thursday', () {
+      final fridayAfternoon = DateTime(2026, 11, 27, 16);
+      expect(span.nextStart(fridayAfternoon), DateTime(2026, 12, 3, 17));
+    });
+
+    test('Sunday to Monday wraps around the week', () {
+      final sundayToMonday = Challenge(
+        id: 's',
+        title: 'x',
+        weekdays: const {DateTime.sunday, DateTime.monday},
+        startMinutes: 17 * 60,
+        endMinutes: 15 * 60,
+        startWeekday: DateTime.sunday,
+        endWeekday: DateTime.monday,
+      );
+      final sunday = DateTime(2026, 11, 29, 18); // الأحد
+      final monday = DateTime(2026, 11, 30, 10); // الاثنين
+      expect(sundayToMonday.isOpenAt(Dates.of(sunday), 18 * 60), isTrue);
+      expect(sundayToMonday.isOpenAt(Dates.of(monday), 10 * 60), isTrue);
+      expect(
+        sundayToMonday.occurrenceStart(Dates.of(monday)),
+        Dates.of(sunday),
+      );
+      expect(sundayToMonday.secondsLeftAt(monday), 5 * 3600);
+    });
+
+    test('labels name both days', () {
+      expect(span.weekdaysLabel, 'الخميس – الجمعة');
+      expect(span.windowLabel, 'من الخميس 5:00 م إلى الجمعة 3:00 م');
+    });
+  });
 }

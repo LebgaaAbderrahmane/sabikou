@@ -97,7 +97,12 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
       setState(() => _error = S.challengeAtLeastOneDay);
       return;
     }
-    if (_end <= _start) {
+    final span = challengeSpan(_days);
+    if (span == null) {
+      setState(() => _error = S.challengeDaysConsecutive);
+      return;
+    }
+    if (span.start == span.end && _end <= _start) {
       setState(() => _error = S.challengeWindowInvalid);
       return;
     }
@@ -112,9 +117,25 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
         weekdays: _days,
         startMinutes: _start,
         endMinutes: _end,
+        startWeekday: span.start,
+        endWeekday: span.end,
         active: _active,
       ),
     );
+  }
+
+  /// The sentence under the time pickers. It shows the real span, so a
+  /// multi-day window can never be misread as a daily one.
+  String _windowSummary() {
+    final span = challengeSpan(_days);
+    if (span == null) return S.challengeDaysConsecutive;
+    if (span.start == span.end) {
+      return '${Dates.weekdayName(span.start)} · ${_clock(_start)} – ${_clock(_end)}';
+    }
+    final startClock = _clock(_start);
+    final endClock = _clock(_end);
+    return '${S.fromDay} ${Dates.weekdayName(span.start)} $startClock '
+        '${S.toDay} ${Dates.weekdayName(span.end)} $endClock';
   }
 
   @override
@@ -195,17 +216,34 @@ class _ChallengeEditorState extends State<_ChallengeEditor> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _pickTime(isStart: true),
-                  child: Text(_clock(_start)),
+                  child: Text(
+                    challengeSpan(_days)?.start == challengeSpan(_days)?.end
+                        ? _clock(_start)
+                        : '${Dates.weekdayName(challengeSpan(_days)?.start ?? 1)} · ${_clock(_start)}',
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => _pickTime(isStart: false),
-                  child: Text(_clock(_end)),
+                  child: Text(
+                    challengeSpan(_days)?.start == challengeSpan(_days)?.end
+                        ? _clock(_end)
+                        : '${Dates.weekdayName(challengeSpan(_days)?.end ?? 1)} · ${_clock(_end)}',
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _windowSummary(),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: challengeSpan(_days) == null
+                  ? Theme.of(context).colorScheme.error
+                  : null,
+            ),
           ),
           const SizedBox(height: 8),
           SwitchListTile(

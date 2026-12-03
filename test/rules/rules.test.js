@@ -214,7 +214,13 @@ async function main() {
   await check('an admin can edit a habit', updateDoc(doc(alice, 'groups', GID), { 'habits.morning_adhkar.nameAr': 'أذكار الصباح' }), true);
   await check('a member cannot remove another member', deleteDoc(doc(bob, 'groups', GID, 'members', 'alice')), false);
   await check('a member cannot delete the group', deleteDoc(doc(bob, 'groups', GID)), false);
-  await check('an admin can remove a member', deleteDoc(doc(alice, 'groups', GID, 'members', 'bob')), true);
+  await check('the founder can promote a member', updateDoc(doc(alice, 'groups', GID, 'members', 'bob'), { role: 'admin' }), true);
+  await check('a non-founder admin cannot demote the founder', updateDoc(doc(bob, 'groups', GID, 'members', 'alice'), { role: 'member' }), false);
+  await check('an admin cannot remove the founder', deleteDoc(doc(bob, 'groups', GID, 'members', 'alice')), false);
+  await check('an admin cannot rename another member', updateDoc(doc(bob, 'groups', GID, 'members', 'alice'), { displayName: 'X' }), false);
+  await check('the founder can demote an admin', updateDoc(doc(alice, 'groups', GID, 'members', 'bob'), { role: 'member' }), true);
+  await check('a member cannot promote themselves', updateDoc(doc(bob, 'groups', GID, 'members', 'bob'), { role: 'admin' }), false);
+  await check('the founder can remove a member', deleteDoc(doc(alice, 'groups', GID, 'members', 'bob')), true);
 
   // 6. Joining abuse
   batch = writeBatch(eve);
@@ -229,6 +235,107 @@ async function main() {
   await check('nobody can add a different uid', updateDoc(doc(eve, 'groups', GID), { memberIds: arrayUnion('mallory') }), false);
   await check('joining cannot also change the group name', updateDoc(doc(eve, 'groups', GID), { memberIds: arrayUnion('x'), name: 'hacked' }), false);
   await check('a non-member cannot pretend to join with a bad batch', updateDoc(doc(anon, 'groups', GID), { memberIds: arrayUnion('anon') }), false);
+
+  // 6b. Materials: admins publish, members tick only themselves.
+  const material = {
+    title: 'حلقة تفسير',
+    details: '',
+    url: 'https://youtu.be/x',
+    period: 'day',
+    day: 20261123,
+    weekStart: 20261121,
+    createdBy: 'alice',
+  };
+  await check(
+    'an admin can publish a material',
+    setDoc(doc(alice, 'groups', GID, 'materials', 'm1'), material),
+    true,
+  );
+  await check(
+    'a member cannot publish a material',
+    setDoc(doc(eve, 'groups', GID, 'materials', 'm2'), { ...material, createdBy: 'eve' }),
+    false,
+  );
+  await check(
+    'a member can read materials',
+    getDocs(collection(eve, 'groups', GID, 'materials')),
+    true,
+  );
+  await check(
+    'an outsider cannot read materials',
+    getDocs(collection(anon, 'groups', GID, 'materials')),
+    false,
+  );
+  await check(
+    'a member can tick their own material',
+    setDoc(doc(eve, 'groups', GID, 'materialEntries', 'eve_m1'), {
+      uid: 'eve',
+      materialId: 'm1',
+      weekStart: 20261121,
+      day: 20261123,
+    }),
+    true,
+  );
+  await check(
+    'a member cannot tick for someone else',
+    setDoc(doc(eve, 'groups', GID, 'materialEntries', 'alice_m1'), {
+      uid: 'alice',
+      materialId: 'm1',
+      weekStart: 20261121,
+      day: 20261123,
+    }),
+    false,
+  );
+  batch = writeBatch(alice);
+  batch.delete(doc(alice, 'groups', GID, 'materialEntries', 'eve_m1'));
+  batch.delete(doc(alice, 'groups', GID, 'materials', 'm1'));
+  await check(
+    'an admin can delete a material and its ticks',
+    batch.commit(),
+    true,
+  );
+
+  // 6c. Push outbox and device tokens.
+  const outbox = {
+    groupId: GID,
+    type: 'material',
+    title: 'أصحاب الخير',
+    body: 'مقرر جديد',
+    targetUids: ['eve'],
+    pending: true,
+    createdBy: 'alice',
+  };
+  await check(
+    'an admin can enqueue a group notification',
+    setDoc(doc(alice, 'notifications', 'n1'), outbox),
+    true,
+  );
+  await check(
+    'a member cannot enqueue a group notification',
+    setDoc(doc(eve, 'notifications', 'n2'), { ...outbox, createdBy: 'eve' }),
+    false,
+  );
+  await check(
+    'nobody can read the push outbox',
+    getDoc(doc(alice, 'notifications', 'n1')),
+    false,
+  );
+  await check(
+    'an admin can register their own device',
+    setDoc(doc(alice, 'users', 'alice', 'devices', 'tok1'), {
+      token: 'tok1',
+      platform: 'android',
+    }),
+    true,
+  );
+  await check(
+    'a person cannot register a device on someone else',
+    setDoc(doc(eve, 'users', 'alice', 'devices', 'tok2'), {
+      token: 'tok2',
+      platform: 'android',
+    }),
+    false,
+  );
 
   // 7. Admin hand-off shape: admin promotes, then removes self, same batch.
   const handoff = writeBatch(alice);

@@ -11,7 +11,9 @@ import '../data/tracker.dart';
 import '../domain/challenge.dart';
 import '../domain/duty.dart';
 import '../domain/entities.dart';
+import '../domain/material.dart';
 import '../domain/scoring.dart';
+import '../services/push.dart';
 import '../services/reminders.dart';
 
 final dbProvider = Provider<FirebaseFirestore>(
@@ -34,6 +36,9 @@ final challengeRepositoryProvider = Provider(
 );
 final dutyRepositoryProvider = Provider(
   (ref) => DutyRepository(ref.watch(dbProvider)),
+);
+final materialRepositoryProvider = Provider(
+  (ref) => MaterialRepository(ref.watch(dbProvider)),
 );
 
 final dutyProvider =
@@ -118,6 +123,9 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
 
   final profile = await repo.fetch(user.uid);
 
+  // Ask for notification permission only once a real account is in place.
+  if (!kIsWeb) unawaited(Push.init());
+
   // Lifetime totals and badges are derived from history. Once per day is
   // enough; run it in the background so the gate never waits on a history scan.
   if (profile.statsDay != Dates.iso(Dates.today())) {
@@ -156,6 +164,18 @@ final myGroupsProvider = StreamProvider<List<Group>>((ref) {
 final challengesProvider = StreamProvider.family<List<Challenge>, String>(
   (ref, groupId) => ref.watch(challengeRepositoryProvider).watch(groupId),
 );
+
+final materialsProvider = StreamProvider.family<List<StudyMaterial>, String>(
+  (ref, groupId) => ref.watch(materialRepositoryProvider).watch(groupId),
+);
+
+/// Every tick in the group. The set is small (one document per member and
+/// material), so both the materials page and the weekly board read it once.
+final materialEntriesProvider =
+    StreamProvider.family<List<MaterialEntry>, String>(
+      (ref, groupId) =>
+          ref.watch(materialRepositoryProvider).watchEntries(groupId),
+    );
 
 /// Today's counts for one challenge, keyed by member uid.
 final challengeDayProvider =
@@ -271,9 +291,11 @@ final activeChallengesProvider = Provider<List<ActiveChallenge>>((ref) {
       }
     }
   }
-  active.sort(
-    (a, b) => a.challenge.endMinutes.compareTo(b.challenge.endMinutes),
-  );
+  active.sort((a, b) {
+    final left = a.challenge.secondsLeftAt(now) ?? 1 << 30;
+    final right = b.challenge.secondsLeftAt(now) ?? 1 << 30;
+    return left.compareTo(right);
+  });
   return active;
 });
 

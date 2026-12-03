@@ -7,6 +7,7 @@ import '../domain/challenge.dart';
 import '../domain/duty.dart';
 import '../domain/entities.dart';
 import '../domain/habit.dart';
+import '../domain/material.dart';
 import '../domain/rewards.dart';
 import '../domain/scoring.dart';
 
@@ -24,6 +25,8 @@ class Paths {
   static const duty = 'duty';
   static const calls = 'calls';
   static const entries = 'entries';
+  static const materials = 'materials';
+  static const materialEntries = 'materialEntries';
 }
 
 /// 32 characters with every ambiguous glyph removed (no I, O, 0, 1).
@@ -432,6 +435,26 @@ class GroupRepository {
     return groupId;
   }
 
+  /// The founder promotes a helper. Demoting is refused when it would leave
+  /// the group with no admin at all.
+  Future<void> setRole({
+    required String groupId,
+    required String uid,
+    required bool admin,
+  }) async {
+    final groupRef = _groups.doc(groupId);
+    if (!admin) {
+      final snap = await groupRef.collection(Paths.members).get();
+      final admins = snap.docs
+          .where((doc) => doc.data()['role'] == 'admin')
+          .length;
+      if (admins <= 1) throw StateError('last_admin');
+    }
+    await groupRef.collection(Paths.members).doc(uid).update({
+      'role': admin ? 'admin' : 'member',
+    });
+  }
+
   /// Leaving has to promote the next admin *before* the departing member is
   /// removed: rules evaluate the whole batch against the previous state, so
   /// this is the only moment the leaver is still allowed to do it.
@@ -462,9 +485,23 @@ class GroupRepository {
     } else {
       final promote = nextAdminFor(others, wasAdmin);
       if (promote != null) batch.update(promote, {'role': 'admin'});
-      batch.update(groupRef, {
+      final update = <String, dynamic>{
         'memberIds': FieldValue.arrayRemove([uid]),
-      });
+      };
+      if (data['createdBy'] == uid) {
+        // The founder is leaving: hand ownership to the successor so someone
+        // can still promote helpers later.
+        final successor =
+            promote?.id ??
+            others
+                .firstWhere(
+                  (doc) => doc.data()['role'] == 'admin',
+                  orElse: () => others.first,
+                )
+                .id;
+        update['createdBy'] = successor;
+      }
+      batch.update(groupRef, update);
     }
     batch.delete(groupRef.collection(Paths.members).doc(uid));
     batch.set(_db.collection(Paths.users).doc(uid), {
@@ -691,5 +728,78 @@ class DutyRepository {
     final ref = _ref(groupId, date).collection(Paths.calls).doc(uid);
     if (!called) return ref.delete();
     return ref.set({'at': FieldValue.serverTimestamp()});
+  }
+}
+
+/// The group's one-off study materials and the per-member ticks.
+class MaterialRepository {
+  MaterialRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> _col(String groupId) =>
+      _db.collection(Paths.groups).doc(groupId).collection(Paths.materials);
+
+  CollectionReference<Map<String, dynamic>> _entries(String groupId) => _db
+      .collection(Paths.groups)
+      .doc(groupId)
+      .collection(Paths.materialEntries);
+
+  Stream<List<StudyMaterial>> watch(String groupId) =>
+      _col(groupId).snapshots().map((snap) {
+        final list = snap.docs
+            .map((doc) => StudyMaterial.fromMap(doc.id, doc.data()))
+            .toList();
+        list.sort((a, b) => b.sortKey.compareTo(a.sortKey));
+        return list;
+      });
+
+  Stream<List<MaterialEntry>> watchEntries(String groupId) =>
+      _entries(groupId).snapshots().map(
+        (snap) =>
+            snap.docs.map((doc) => MaterialEntry.fromMap(doc.data())).toList(),
+      );
+
+  Future<String> create(String groupId, StudyMaterial material) async {
+    final ref = _col(groupId).doc();
+    await ref.set({
+      ...material.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return ref.id;
+  }
+
+  Future<void> save(String groupId, StudyMaterial material) =>
+      _col(groupId).doc(material.id).update(material.toMap());
+
+  Future<void> delete(String groupId, String materialId) async {
+    final entries = await _entries(
+      groupId,
+    ).where('materialId', isEqualTo: materialId).get();
+    final batch = _db.batch();
+    for (final entry in entries.docs) {
+      batch.delete(entry.reference);
+    }
+    batch.delete(_col(groupId).doc(materialId));
+    await batch.commit();
+  }
+
+  /// Writes or removes this member's tick. The document id makes a retry
+  /// idempotent.
+  Future<void> setDone({
+    required String groupId,
+    required StudyMaterial material,
+    required String uid,
+    required bool done,
+  }) {
+    final ref = _entries(groupId).doc('${uid}_${material.id}');
+    if (!done) return ref.delete();
+    return ref.set({
+      'uid': uid,
+      'materialId': material.id,
+      'day': material.day,
+      'weekStart': material.weekStart,
+      'doneAt': FieldValue.serverTimestamp(),
+    });
   }
 }

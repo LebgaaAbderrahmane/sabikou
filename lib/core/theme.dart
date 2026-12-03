@@ -9,6 +9,7 @@ class AppColors {
   static const emerald = Color(0xFF0F6B5C);
   static const emeraldDark = Color(0xFF0A4A40);
   static const gold = Color(0xFFC9A24B);
+  static const goldDeep = Color(0xFF8A6D2F);
   static const lightBg = Color(0xFFF7F5EF);
   static const darkBg = Color(0xFF0B1512);
   static const darkSurface = Color(0xFF132420);
@@ -66,13 +67,17 @@ class AppTheme {
       primaryContainer: isDark
           ? const Color(0xFF17403A)
           : const Color(0xFFDCEFE9),
-      onPrimaryContainer: isDark ? const Color(0xFFD9F2EA) : AppColors.emeraldDark,
+      onPrimaryContainer: isDark
+          ? const Color(0xFFD9F2EA)
+          : AppColors.emeraldDark,
       secondary: AppColors.gold,
       onSecondary: const Color(0xFF2A2000),
       secondaryContainer: isDark
           ? const Color(0xFF3A3116)
           : const Color(0xFFF7EFD8),
-      onSecondaryContainer: isDark ? const Color(0xFFF4E4B8) : const Color(0xFF6B5216),
+      onSecondaryContainer: isDark
+          ? const Color(0xFFF4E4B8)
+          : const Color(0xFF6B5216),
       error: const Color(0xFFB3261E),
       onError: Colors.white,
       surface: surface,
@@ -180,12 +185,16 @@ class AppTheme {
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w600
                 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? scheme.primary : muted,
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : muted,
           ),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? scheme.primary : muted,
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : muted,
           ),
         ),
       ),

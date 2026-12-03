@@ -6,6 +6,7 @@ import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/providers.dart';
 import '../domain/entities.dart';
+import '../domain/material.dart';
 import '../domain/scoring.dart';
 import 'group_settings_screen.dart';
 import 'widgets.dart';
@@ -61,6 +62,23 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
             ?.value ??
         const <String, WeekScore>{};
     final uid = ref.watch(uidProvider);
+    final materials =
+        ref.watch(materialsProvider(group.id)).asData?.value ??
+        const <StudyMaterial>[];
+    final materialEntries =
+        ref.watch(materialEntriesProvider(group.id)).asData?.value ??
+        const <MaterialEntry>[];
+    final weekMaterials = {
+      for (final material in materials)
+        if (material.weekStart == weekStart) material.id,
+    };
+    final bonusByUid = <String, int>{};
+    for (final entry in materialEntries) {
+      if (entry.weekStart == weekStart &&
+          weekMaterials.contains(entry.materialId)) {
+        bonusByUid[entry.uid] = (bonusByUid[entry.uid] ?? 0) + 1;
+      }
+    }
 
     final effective = <String, WeekScore>{};
     for (final member in members) {
@@ -73,6 +91,17 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
               max: stored.max > 0 ? stored.max : fallbackMax,
               perHabit: stored.perHabit,
             );
+    }
+
+    for (final member in members) {
+      final bonus = bonusByUid[member.uid] ?? 0;
+      if (bonus == 0) continue;
+      final base = effective[member.uid]!;
+      effective[member.uid] = WeekScore(
+        total: base.total + bonus,
+        max: base.max,
+        perHabit: base.perHabit,
+      );
     }
 
     final List<RankedMember> ranked;
@@ -96,10 +125,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
       if (member.uid == uid && member.isAdmin) isAdmin = true;
     }
 
-    final groupTotal = ranked.fold<int>(
-      0,
-      (sum, item) => sum + item.score.total,
-    );
     final nobodyScored = ranked.every((item) => item.score.total == 0);
 
     return Scaffold(
@@ -128,36 +153,6 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
             onOlder: () => setState(() => _weekOffset += 1),
             onNewer: () => setState(() => _weekOffset -= 1),
           ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.emoji_events_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      S.weekTotal,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-                  Text(
-                    '$groupTotal',
-                    style: TextStyle(
-                      fontFamily: 'IBMPlexSansArabic',
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
           SectionLabel(
             S.leaderboard,
             trailing: Text(
@@ -184,6 +179,7 @@ class _GroupScreenState extends ConsumerState<GroupScreen> {
                 entry: entry,
                 group: group,
                 weekStart: weekStart,
+                bonus: bonusByUid[entry.member.uid] ?? 0,
                 isMe: entry.member.uid == uid,
                 showRank: group.rankingsVisible,
                 expanded: _expanded == entry.member.uid,
@@ -283,6 +279,7 @@ class _MemberRow extends StatelessWidget {
     required this.entry,
     required this.group,
     required this.weekStart,
+    required this.bonus,
     required this.isMe,
     required this.showRank,
     required this.expanded,
@@ -292,6 +289,7 @@ class _MemberRow extends StatelessWidget {
   final RankedMember entry;
   final Group group;
   final int weekStart;
+  final int bonus;
   final bool isMe;
   final bool showRank;
   final bool expanded;
@@ -415,6 +413,15 @@ class _MemberRow extends StatelessWidget {
                         '${S.ofMax} ${score.max}',
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
+                      if (bonus > 0)
+                        Text(
+                          S.materialsCount(bonus),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: AppColors.gold,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
                     ],
                   ),
                 ],

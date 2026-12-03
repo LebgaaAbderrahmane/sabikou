@@ -6,6 +6,7 @@ import '../core/strings.dart';
 import '../data/providers.dart';
 import 'challenges_page.dart';
 import 'groups_screen.dart';
+import 'materials_page.dart';
 import 'profile_screen.dart';
 import 'today_screen.dart';
 import 'update_prompt.dart';
@@ -64,6 +65,7 @@ class _AppShellState extends ConsumerState<AppShell>
         children: const [
           TodayScreen(),
           ChallengesPage(),
+          MaterialsPage(),
           GroupsScreen(),
           ProfileScreen(),
         ],
@@ -86,6 +88,11 @@ class _AppShellState extends ConsumerState<AppShell>
             icon: Icon(Icons.flag_outlined),
             selectedIcon: Icon(Icons.flag_rounded),
             label: S.challenges,
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: S.materials,
           ),
           NavigationDestination(
             icon: Icon(Icons.groups_outlined),
