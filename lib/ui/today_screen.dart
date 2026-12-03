@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +14,7 @@ import '../domain/habit.dart';
 import '../domain/quotes.dart';
 import '../domain/reminder_plan.dart';
 import '../domain/scoring.dart';
+import '../services/push_outbox.dart';
 import '../services/reminders.dart';
 import 'duty_card.dart';
 import 'create_group_screen.dart';
@@ -74,6 +77,51 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           );
     } catch (_) {
       if (mounted) showSnack(context, S.errorGeneric);
+      return;
+    }
+    if (on) {
+      unawaited(_maybeHabitMilestone(view, day, key));
+    }
+  }
+
+  /// The third member to finish a habit this week invites the rest. This only
+  /// fires when the ticker is new to the habit this week (`perHabit` equals the
+  /// habit's weight) and the group's board now shows at least three completers.
+  /// The Worker checks
+  /// the same numbers before sending and dedupes the whole week.
+  Future<void> _maybeHabitMilestone(TodayView view, int day, String key) async {
+    final uid = ref.read(uidProvider);
+    if (uid == null) return;
+    final repo = ref.read(groupRepositoryProvider);
+    for (final group in view.groups) {
+      if (group.memberIds.length < 3) continue;
+      final habit = group.habits[key];
+      if (habit == null || !habit.activeOn(day)) continue;
+      final weekStart = Dates.weekStart(day, group.startDayOn(day));
+      try {
+        final scores = await repo.fetchWeekScores(group.id, weekStart);
+        final mine = scores[uid]?.perHabit[key] ?? 0;
+        // perHabit is weighted: one completion this week is exactly the
+        // habit's weight. Anything larger means they already contributed.
+        if (mine != habit.weight) continue;
+        final done = <String>{
+          for (final entry in scores.entries)
+            if ((entry.value.perHabit[key] ?? 0) > 0) entry.key,
+        };
+        if (done.length < 3) continue;
+        final targets = group.memberIds
+            .where((id) => !done.contains(id))
+            .toList();
+        if (targets.isEmpty) continue;
+        await PushOutbox.habitMilestone(
+          group: group,
+          habitKey: key,
+          weekStart: weekStart,
+          targetUids: targets,
+        );
+      } catch (error) {
+        debugPrint('habit milestone check failed: $error');
+      }
     }
   }
 

@@ -4,6 +4,24 @@ A Cloudflare Worker on the free plan. Every minute it reads the `notifications`
 outbox in Firestore, sends the due entries through FCM HTTP v1, and closes
 them. No billing account is needed.
 
+It sends four things:
+
+1. **New challenge** — the admin's app queues it.
+2. **New material** — the admin's app queues it.
+3. **Weekly habit milestone** — when a member becomes the third person to
+   complete a habit this week, their app queues a `habit_milestone`. The Worker
+   re-reads the week's score documents, verifies the count, writes the Arabic
+   copy, and sends only to the members who have not done it. One message per
+   habit per week (`push_sent` dedupe).
+4. **Evening digest** — at 20:00 Africa/Algiers, one push per group listing up
+   to four habits nobody completed today: «لم ينجز أحد اليوم: … كن الأول!».
+   Groups with fewer than two members are skipped. Set `DIGEST_HOUR` to another
+   hour, or `-1` to disable it.
+
+All notifications use the `group_push_v2` Android channel: high importance with
+sound and vibration. The old `group_push` channel is left untouched because
+Android freezes a channel's settings after creation.
+
 ## What you need
 
 1. **A Cloudflare account** (free).

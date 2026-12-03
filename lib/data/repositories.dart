@@ -328,6 +328,21 @@ class GroupRepository {
         );
   }
 
+  /// One snapshot of the week's board, used when checking whether a tick just
+  /// made this member the third person to complete a habit.
+  Future<Map<String, WeekScore>> fetchWeekScores(
+    String groupId,
+    int weekStart,
+  ) async {
+    final snap = await _groups
+        .doc(groupId)
+        .collection(Paths.weeks)
+        .doc(Dates.iso(weekStart))
+        .collection(Paths.scores)
+        .get();
+    return {for (final doc in snap.docs) doc.id: WeekScore.fromMap(doc.data())};
+  }
+
   Future<String> create({
     required String uid,
     required String displayName,

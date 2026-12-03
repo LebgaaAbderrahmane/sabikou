@@ -39,7 +39,7 @@
              use, and the small icon is the white silhouette. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="group_push" />
+            android:value="group_push_v2" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_mark" />

@@ -11,6 +11,37 @@ import '../domain/entities.dart';
 class PushOutbox {
   PushOutbox._();
 
+  /// A member just became the third person in the group to complete [habitKey]
+  /// this week. The Worker rechecks the count and writes the Arabic copy, so a
+  /// forged client cannot put words in the notification.
+  static Future<void> habitMilestone({
+    required Group group,
+    required String habitKey,
+    required int weekStart,
+    required List<String> targetUids,
+  }) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || targetUids.isEmpty) return;
+    final dedupeKey = 'habit_${group.id}_${habitKey}_$weekStart';
+    try {
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'groupId': group.id,
+        'type': 'habit_milestone',
+        'habitKey': habitKey,
+        'weekStart': weekStart,
+        'dedupeKey': dedupeKey,
+        'targetUids': targetUids,
+        'pending': true,
+        'dueAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+        'sentCount': 0,
+      });
+    } catch (error) {
+      debugPrint('habit milestone failed: $error');
+    }
+  }
+
   static Future<void> groupEvent({
     required Group group,
     required String type,

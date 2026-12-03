@@ -166,12 +166,20 @@ test groups were lost. From here on, updates are in place and keep the data.
 
 ## 10. Push notifications
 
-Group pushes (a new challenge or material) go through a **Cloudflare Worker** on
-the free plan. No billing account is involved.
+Group pushes go through a **Cloudflare Worker** on the free plan. No billing
+account is involved.
 
-The client side is already wired: it asks for notification permission, registers
-the FCM token under `users/{uid}/devices/{token}`, and writes one document to
-the `notifications` outbox when an admin creates a challenge or a material.
+The client registers its FCM token under `users/{uid}/devices/{token}` and
+writes to the `notifications` outbox for:
+
+- a new challenge or material (admin);
+- a weekly habit milestone when a member becomes the third person to complete
+  that habit this week (member);
+- the evening digest at 20:00 Africa/Algiers, which the Worker builds itself.
+
+All of them use the `group_push_v2` Android channel: high importance, sound and
+vibration. The old `group_push` channel is left alone because Android freezes a
+channel's settings after creation.
 
 The sender lives in [`server/push-worker`](server/push-worker/README.md):
 
@@ -182,8 +190,11 @@ The sender lives in [`server/push-worker`](server/push-worker/README.md):
 4. `npx wrangler deploy`
 
 The cron runs every minute, sends due entries through FCM HTTP v1, and marks them
-sent. Before the worker exists, a token can still be tested from Firebase
-console → Messaging.
+sent. The digest runs at 20:00 Africa/Algiers; set `DIGEST_HOUR` to another hour
+or `-1` to disable it. Habit milestones are rechecked from the week's score
+documents before sending, and `push_sent` keeps one message per habit per week.
+Before the worker exists, a token can still be tested from Firebase console →
+Messaging.
 
 Web push for iPhone needs a VAPID key and an installed PWA; the worker accepts
 those tokens already, but the client only registers Android tokens for now.

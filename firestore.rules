@@ -63,8 +63,23 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.pending == true
         && request.resource.data.targetUids is list
-        && isAdmin(request.resource.data.groupId);
+        && (
+          isAdmin(request.resource.data.groupId)
+          // A normal member may only queue the weekly habit milestone. The
+          // Worker recomputes the count and writes the copy, so this cannot be
+          // used to send arbitrary messages.
+          || (
+            isMember(request.resource.data.groupId)
+            && request.resource.data.type == 'habit_milestone'
+          )
+        );
       allow update, delete: if false;
+    }
+
+    // Dedupe and daily-digest state, written only by the Worker with Admin
+    // credentials. Clients have no reason to read or change it.
+    match /push_sent/{id} {
+      allow read, write: if false;
     }
 
     match /groups/{gid} {

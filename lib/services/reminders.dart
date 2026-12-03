@@ -48,12 +48,17 @@ class Reminders {
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
+      // A fresh id on purpose: Android freezes a channel's importance and
+      // sound after creation, so bumping this channel in place would never
+      // reach phones that already had the old one.
       await android?.createNotificationChannel(
         const AndroidNotificationChannel(
-          'group_push',
+          'group_push_v2',
           'إشعارات المجموعات',
-          description: 'تحدٍّ أو مقرر جديد في إحدى مجموعاتك',
-          importance: Importance.defaultImportance,
+          description: 'تحدٍّ أو مقرر أو دفعة جماعية في إحدى مجموعاتك',
+          importance: Importance.high,
+          playSound: true,
+          enableVibration: true,
         ),
       );
       _ready = true;
@@ -131,11 +136,14 @@ class Reminders {
 
   static const NotificationDetails _pushDetails = NotificationDetails(
     android: AndroidNotificationDetails(
-      'group_push',
+      'group_push_v2',
       'إشعارات المجموعات',
-      channelDescription: 'تحدٍّ أو مقرر جديد في إحدى مجموعاتك',
-      importance: Importance.defaultImportance,
-      priority: Priority.defaultPriority,
+      channelDescription: 'تحدٍّ أو مقرر أو دفعة جماعية في إحدى مجموعاتك',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      category: AndroidNotificationCategory.message,
     ),
   );
 

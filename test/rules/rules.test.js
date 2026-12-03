@@ -320,6 +320,37 @@ async function main() {
     getDoc(doc(alice, 'notifications', 'n1')),
     false,
   );
+  const milestone = {
+    groupId: GID,
+    type: 'habit_milestone',
+    habitKey: 'morning_adhkar',
+    weekStart: 20790,
+    dedupeKey: 'habit_g1_morning_adhkar_20790',
+    targetUids: ['eve'],
+    pending: true,
+    createdBy: 'eve',
+    sentCount: 0,
+  };
+  await check(
+    'a member can enqueue a habit milestone',
+    setDoc(doc(eve, 'notifications', 'n3'), milestone),
+    true,
+  );
+  await check(
+    'a member cannot enqueue an arbitrary notification',
+    setDoc(doc(eve, 'notifications', 'n4'), {
+      ...milestone,
+      type: 'material',
+      title: 'x',
+      body: 'y',
+    }),
+    false,
+  );
+  await check(
+    'push state is server-only',
+    getDoc(doc(alice, 'push_sent', 'anything')),
+    false,
+  );
   await check(
     'an admin can register their own device',
     setDoc(doc(alice, 'users', 'alice', 'devices', 'tok1'), {
